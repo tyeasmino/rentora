@@ -18,4 +18,15 @@ export const auth = betterAuth({
   database: mongodbAdapter(db, {
     client,
   }),
+
+  user: {
+    additionalFields: {
+      role: {
+        type: ["customer", "owner", "admin"],
+        defaultValue: "customer",
+        input: true,
+        defaultValue: "customer",
+      },
+    },
+  },
 })

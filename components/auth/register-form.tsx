@@ -1,8 +1,5 @@
 "use client"
 
-import * as React from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
 import {
     AlertCircle,
     ArrowLeft,
@@ -14,8 +11,14 @@ import {
     ImagePlus,
     LockKeyhole,
     Mail,
+    ShieldCheck,
+    Store,
     UserRound,
+    type LucideIcon,
 } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import * as React from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -30,14 +33,56 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { signUp } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
+
+type UserRole = "customer" | "owner" | "admin"
+
+const visuallyHiddenRadioStyle: React.CSSProperties = {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    padding: 0,
+    margin: -1,
+    overflow: "hidden",
+    clip: "rect(0, 0, 0, 0)",
+    whiteSpace: "nowrap",
+    border: 0,
+}
+
+const roleOptions: {
+    value: UserRole
+    title: string
+    description: string
+    icon: LucideIcon
+}[] = [
+        {
+            value: "customer",
+            title: "Customer",
+
+            icon: UserRound,
+        },
+        {
+            value: "owner",
+            title: "Owner",
+
+            icon: Store,
+        },
+        {
+            value: "admin",
+            title: "Admin",
+
+            icon: ShieldCheck,
+        },
+    ]
 
 export function RegisterForm() {
     const router = useRouter()
     const [name, setName] = React.useState("")
     const [email, setEmail] = React.useState("")
     const [password, setPassword] = React.useState("")
+    const [role, setRole] = React.useState<UserRole>("customer")
     const [imageUrl, setImageUrl] = React.useState("")
     const [showPassword, setShowPassword] = React.useState(false)
     const [pending, setPending] = React.useState(false)
@@ -62,6 +107,11 @@ export function RegisterForm() {
 
         if (!name.trim() || !email.trim() || !password) {
             fail("Please complete all required fields.")
+            return
+        }
+
+        if (!role) {
+            fail("Please choose an account type.")
             return
         }
 
@@ -91,6 +141,7 @@ export function RegisterForm() {
                 name: name.trim(),
                 email: email.trim(),
                 password,
+                role,
                 ...(trimmedImage ? { image: trimmedImage } : {}),
             })
 
@@ -174,6 +225,53 @@ export function RegisterForm() {
                         </div>
 
                         <div className="grid gap-2">
+                            <Label id="account-type-label">Account type</Label>
+                            <RadioGroup
+                                value={role}
+                                onValueChange={(value) => setRole(value as UserRole)}
+                                aria-labelledby="account-type-label"
+                                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+                            >
+                                {roleOptions.map((option) => {
+                                    const Icon = option.icon
+                                    const selected = role === option.value
+
+                                    return (
+                                        <Label
+                                            key={option.value}
+                                            htmlFor={`role-${option.value}`}
+                                            className={cn(
+                                                "flex cursor-pointer items-center gap-2.5 rounded-md border p-2.5 font-normal transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                                                selected &&
+                                                "border-primary/50 bg-primary/5 ring-1 ring-primary/30"
+                                            )}
+                                        >
+                                            <RadioGroupItem
+                                                value={option.value}
+                                                id={`role-${option.value}`}
+                                                style={visuallyHiddenRadioStyle}
+                                            />
+                                            <span
+                                                className={cn(
+                                                    "grid size-8 shrink-0 place-items-center rounded-md border bg-background text-muted-foreground transition-colors",
+                                                    selected &&
+                                                    "border-primary/30 bg-primary/10 text-primary"
+                                                )}
+                                            >
+                                                <Icon className="size-4" aria-hidden />
+                                            </span>
+
+                                            <span className="text-sm font-medium text-foreground">
+                                                {option.title}
+                                            </span>
+
+                                        </Label>
+                                    )
+                                })}
+                            </RadioGroup>
+                        </div>
+
+                        <div className="grid gap-2">
                             <Label htmlFor="password">Password</Label>
                             <div className="relative">
                                 <LockKeyhole
@@ -228,7 +326,7 @@ export function RegisterForm() {
                                                 className={cn(
                                                     "grid size-3.5 shrink-0 place-items-center rounded-full border text-muted-foreground",
                                                     rule.met &&
-                                                        "border-emerald-600 bg-emerald-600 text-white"
+                                                    "border-emerald-600 bg-emerald-600 text-white"
                                                 )}
                                             >
                                                 {rule.met ? (
@@ -244,7 +342,7 @@ export function RegisterForm() {
                                                 className={cn(
                                                     "whitespace-nowrap text-[11px] font-medium text-muted-foreground",
                                                     rule.met &&
-                                                        "text-emerald-700 dark:text-emerald-400"
+                                                    "text-emerald-700 dark:text-emerald-400"
                                                 )}
                                             >
                                                 {rule.label}
