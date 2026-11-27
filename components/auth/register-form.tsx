@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
 
+import { AuthDivider, GoogleAuthButton } from "@/components/auth/google-auth-button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -386,6 +387,9 @@ export function RegisterForm() {
                             {pending ? "Creating account..." : "Create account"}
                             {!pending && <ArrowRight aria-hidden />}
                         </Button>
+
+                        <AuthDivider />
+                        <GoogleAuthButton mode="register" disabled={pending} />
                     </form>
                 </CardContent>
 

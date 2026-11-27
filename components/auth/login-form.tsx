@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { AuthDivider, GoogleAuthButton } from "@/components/auth/google-auth-button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -163,6 +164,9 @@ export function LoginForm() {
                             {pending ? "Signing in..." : "Log in"}
                             {!pending && <ArrowRight aria-hidden />}
                         </Button>
+
+                        <AuthDivider />
+                        <GoogleAuthButton mode="login" disabled={pending} />
                     </form>
                 </CardContent>
 
