@@ -28,6 +28,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { signIn } from "@/lib/auth-client"
+import {
+    demoAccountLabels,
+    demoAccounts,
+    type DemoRole,
+} from "@/lib/demo-accounts"
 
 export function LoginForm() {
     const router = useRouter()
@@ -37,17 +42,12 @@ export function LoginForm() {
     const [pending, setPending] = React.useState(false)
     const [error, setError] = React.useState<string | null>(null)
 
-    async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault()
+    async function signInAndRedirect(
+        email: string,
+        password: string,
+        successMessage: string,
+    ) {
         setError(null)
-
-        if (!email.trim() || !password) {
-            const message = "Please enter both your email and password."
-            setError(message)
-            toast.error(message)
-            return
-        }
-
         setPending(true)
         try {
             const { error: authError } = await signIn.email({
@@ -63,7 +63,7 @@ export function LoginForm() {
                 return
             }
 
-            toast.success("Welcome back to Rentora!")
+            toast.success(successMessage)
             router.push("/dashboard")
             router.refresh()
         } catch {
@@ -73,6 +73,36 @@ export function LoginForm() {
         } finally {
             setPending(false)
         }
+    }
+
+    async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault()
+
+        if (!email.trim() || !password) {
+            const message = "Please enter both your email and password."
+            setError(message)
+            toast.error(message)
+            return
+        }
+
+        await signInAndRedirect(email, password, "Welcome back to Rentora!")
+    }
+
+    async function handleDemoLogin(role: DemoRole) {
+        const account = demoAccounts[role]
+
+        if (!account.email.trim() || !account.password) {
+            const message = `${demoAccountLabels[role]} credentials are not configured yet. Add them in lib/demo-accounts.ts.`
+            setError(message)
+            toast.error(message)
+            return
+        }
+
+        await signInAndRedirect(
+            account.email,
+            account.password,
+            `Logged in as ${demoAccountLabels[role]}.`,
+        )
     }
 
     return (
@@ -167,6 +197,30 @@ export function LoginForm() {
 
                         <AuthDivider />
                         <GoogleAuthButton mode="login" disabled={pending} />
+
+                        <div className="grid gap-2 rounded-lg border border-dashed bg-muted/40 p-3">
+                            <p className="text-xs font-medium text-muted-foreground">
+                                One-click demo logins
+                            </p>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                {(Object.keys(demoAccounts) as DemoRole[]).map((role) => (
+                                    <Button
+                                        key={role}
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-9 px-2 text-xs"
+                                        disabled={pending}
+                                        onClick={() => void handleDemoLogin(role)}
+                                    >
+                                        {demoAccountLabels[role]}
+                                    </Button>
+                                ))}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground">
+                                Credentials live in <code>lib/demo-accounts.ts</code>.
+                            </p>
+                        </div>
                     </form>
                 </CardContent>
 

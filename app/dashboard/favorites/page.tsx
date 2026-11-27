@@ -1,10 +1,10 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder"
+import { RoleGate } from "@/components/dashboard/dashboard-context"
+import { FavoritesView } from "@/components/dashboard/favorites-view"
 
 export default function FavoritesPage() {
     return (
-        <PagePlaceholder
-            title="Favorites"
-            description="Equipment you saved for later will be listed here."
-        />
+        <RoleGate allow={["customer"]}>
+            <FavoritesView />
+        </RoleGate>
     )
 }

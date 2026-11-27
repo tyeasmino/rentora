@@ -2,8 +2,6 @@
 
 import {
     ArrowRight,
-    ClipboardList,
-    Heart,
     LayoutDashboard,
     LogOut,
     Menu,
@@ -33,11 +31,18 @@ import {
     SheetTrigger,
 } from "@/components/ui/sheet"
 import { authClient } from "@/lib/auth-client"
+import { getDashboardNav, normalizeRole } from "@/lib/dashboard"
 import { isActiveLink, mainNavLinks } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
 import { BrandLogo } from "./brand-logo"
 import { ThemeToggle } from "./theme-toggle"
+
+const roleLabels: Record<string, string> = {
+    customer: "Customer",
+    owner: "Owner",
+    admin: "Admin",
+}
 
 export function SiteHeader() {
     const pathname = usePathname()
@@ -45,6 +50,9 @@ export function SiteHeader() {
     const { data: session, isPending } = authClient.useSession()
     const user = session?.user
     const role = (user as { role?: string } | null | undefined)?.role
+    const roleLabel = role
+        ? (roleLabels[role] ?? role.charAt(0).toUpperCase() + role.slice(1))
+        : "Customer"
     const [mobileOpen, setMobileOpen] = React.useState(false)
     const [scrolled, setScrolled] = React.useState(false)
 
@@ -172,6 +180,9 @@ export function SiteHeader() {
                                             <p className="truncate text-xs text-muted-foreground">
                                                 {user.email}
                                             </p>
+                                            <span className="mt-1 inline-flex w-fit rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                                                {roleLabel}
+                                            </span>
                                         </div>
                                     </div>
                                     <DropdownMenuSeparator />
@@ -187,26 +198,29 @@ export function SiteHeader() {
                                             <UserRound aria-hidden />
                                             My profile
                                         </DropdownMenuItem>
-                                        {role === "customer" && (
-                                            <>
-                                                <DropdownMenuItem
-                                                    render={
-                                                        <Link href="/dashboard/rentals" />
-                                                    }
-                                                >
-                                                    <ClipboardList aria-hidden />
-                                                    My rentals
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem
-                                                    render={
-                                                        <Link href="/dashboard/favorites" />
-                                                    }
-                                                >
-                                                    <Heart aria-hidden />
-                                                    Favorites
-                                                </DropdownMenuItem>
-                                            </>
-                                        )}
+                                        {getDashboardNav(normalizeRole(role))
+                                            .filter(
+                                                (item) =>
+                                                    item.href !== "/dashboard" &&
+                                                    item.href !==
+                                                        "/dashboard/profile"
+                                            )
+                                            .map((item) => {
+                                                const Icon = item.icon
+                                                return (
+                                                    <DropdownMenuItem
+                                                        key={item.href}
+                                                        render={
+                                                            <Link
+                                                                href={item.href}
+                                                            />
+                                                        }
+                                                    >
+                                                        <Icon aria-hidden />
+                                                        {item.label}
+                                                    </DropdownMenuItem>
+                                                )
+                                            })}
                                     </DropdownMenuGroup>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
@@ -309,6 +323,14 @@ export function SiteHeader() {
                                     <div className="h-10 animate-pulse rounded-md bg-muted" />
                                 ) : user ? (
                                     <div className="flex flex-col gap-2">
+                                        <div className="mb-1 flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2">
+                                            <span className="truncate text-xs text-muted-foreground">
+                                                {user.name ?? user.email}
+                                            </span>
+                                            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                                                {roleLabel}
+                                            </span>
+                                        </div>
                                         <SheetClose
                                             render={
                                                 <Link

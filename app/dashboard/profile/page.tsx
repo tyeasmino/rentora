@@ -1,10 +1,5 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder"
+import { ProfileView } from "@/components/dashboard/profile-view"
 
 export default function ProfilePage() {
-    return (
-        <PagePlaceholder
-            title="My Profile"
-            description="Update your name, photo, phone number and address here."
-        />
-    )
+    return <ProfileView />
 }

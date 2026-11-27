@@ -1,10 +1,10 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder"
+import { RoleGate } from "@/components/dashboard/dashboard-context"
+import { RentalsView } from "@/components/dashboard/rentals-view"
 
 export default function RentalsPage() {
     return (
-        <PagePlaceholder
-            title="My Rentals"
-            description="Your booking history, payment status and rental timeline will appear here."
-        />
+        <RoleGate allow={["customer", "admin"]}>
+            <RentalsView />
+        </RoleGate>
     )
 }
