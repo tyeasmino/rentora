@@ -25,7 +25,6 @@ export const auth = betterAuth({
         type: ["customer", "owner", "admin"],
         defaultValue: "customer",
         input: true,
-        defaultValue: "customer",
       },
     },
   },

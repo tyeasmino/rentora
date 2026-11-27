@@ -60,19 +60,19 @@ const roleOptions: {
         {
             value: "customer",
             title: "Customer",
-
+            description: "Rent equipment",
             icon: UserRound,
         },
         {
             value: "owner",
             title: "Owner",
-
+            description: "List your equipment",
             icon: Store,
         },
         {
             value: "admin",
             title: "Admin",
-
+            description: "Manage the platform",
             icon: ShieldCheck,
         },
     ]
