@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import {
     ArrowRight,
     Boxes,
@@ -21,6 +20,7 @@ import {
     Wrench,
     type LucideIcon,
 } from "lucide-react"
+import Link from "next/link"
 
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"

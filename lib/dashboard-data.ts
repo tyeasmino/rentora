@@ -85,7 +85,7 @@ export const recentActivity = [
         id: "act-2",
         kind: "payment" as const,
         title: "Payment received",
-        detail: "$1,240 · Sony FX6 Camera",
+        detail: "৳1,240 · Sony FX6 Camera",
         time: "1 hour ago",
     },
     {
@@ -399,8 +399,9 @@ export const users: PlatformUser[] = [
 ]
 
 export const currency = (value: number) =>
-    new Intl.NumberFormat("en-US", {
+    new Intl.NumberFormat("en-BD", {
         style: "currency",
-        currency: "USD",
+        currency: "BDT",
+        currencyDisplay: "narrowSymbol",
         maximumFractionDigits: 0,
     }).format(value)
