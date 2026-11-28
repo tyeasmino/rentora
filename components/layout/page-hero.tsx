@@ -9,6 +9,7 @@ type PageHeroProps = {
   description: string
   current: string
   className?: string
+  compact?: boolean
   children?: React.ReactNode
 }
 
@@ -19,6 +20,7 @@ export function PageHero({
   description,
   current,
   className,
+  compact = false,
   children,
 }: PageHeroProps) {
   return (
@@ -37,7 +39,12 @@ export function PageHero({
         className="pointer-events-none absolute -bottom-40 -left-24 size-80 rounded-full bg-primary/5 blur-3xl"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 pt-8 pb-16 sm:px-6 lg:px-8 lg:pt-12 lg:pb-20">
+      <div
+        className={cn(
+          "relative mx-auto max-w-7xl px-4 pt-8 pb-16 sm:px-6 lg:px-8 lg:pt-12 lg:pb-20",
+          compact && "pt-5 pb-9 lg:pt-6 lg:pb-10"
+        )}
+      >
         <nav
           aria-label="Breadcrumb"
           className="flex items-center gap-1.5 text-xs text-muted-foreground"
@@ -54,18 +61,30 @@ export function PageHero({
           </span>
         </nav>
 
-        <div className="mt-10 max-w-3xl">
+        <div className={cn("mt-10 max-w-3xl", compact && "mt-6")}>
           <span className="inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
             <span aria-hidden className="size-1.5 rounded-full bg-primary" />
             {eyebrow}
           </span>
-          <h1 className="mt-5 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[3.35rem] lg:leading-[1.08]">
+          <h1
+            className={cn(
+              "mt-5 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[3.35rem] lg:leading-[1.08]",
+              compact && "mt-3 text-3xl sm:text-4xl lg:text-[2.6rem] lg:leading-[1.12]"
+            )}
+          >
             {title}
           </h1>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          <p
+            className={cn(
+              "mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg",
+              compact && "mt-3 text-sm sm:text-base"
+            )}
+          >
             {description}
           </p>
-          {children ? <div className="mt-8">{children}</div> : null}
+          {children ? (
+            <div className={cn("mt-8", compact && "mt-5")}>{children}</div>
+          ) : null}
         </div>
       </div>
     </section>

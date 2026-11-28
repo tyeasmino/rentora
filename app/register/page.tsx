@@ -1,7 +1,10 @@
 import type { Metadata } from "next"
+import { redirect } from "next/navigation"
 
 import { AuthShell } from "@/components/auth/auth-shell"
 import { RegisterForm } from "@/components/auth/register-form"
+import { safeNextPath } from "@/lib/auth-redirect"
+import { getSessionActor } from "@/lib/session-actor"
 
 export const metadata: Metadata = {
     title: "Create account | Rentora",
@@ -9,10 +12,17 @@ export const metadata: Metadata = {
         "Create a free Rentora account to rent verified equipment in taka or list your own gear.",
 }
 
-export default function RegisterPage() {
+export default async function RegisterPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ next?: string | string[] }>
+}) {
+    const next = safeNextPath((await searchParams).next)
+    if (await getSessionActor()) redirect(next)
+
     return (
         <AuthShell mode="register">
-            <RegisterForm />
+            <RegisterForm next={next} />
         </AuthShell>
     )
 }

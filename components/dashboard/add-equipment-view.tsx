@@ -13,8 +13,6 @@ import {
 import * as React from "react"
 import { toast } from "sonner"
 
-import { cn } from "cn"
-
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -33,50 +31,18 @@ import {
     createEquipment,
     type EquipmentFormData,
 } from "@/lib/actions/equipments"
+import {
+    categoryOptions,
+    conditionOptions,
+    equipmentFieldClass,
+    equipmentSelectClass,
+    initialEquipmentForm,
+    rentalTypeOptions,
+} from "@/lib/equipment-form"
 import { useDashboard } from "./dashboard-context"
 import { PageHeader, StatusBadge, ToneTile } from "./dashboard-ui"
 
-const fieldClass =
-    "h-9 w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-
-const selectClass = cn(fieldClass, "data-[size=default]:h-9")
-
-const categories = [
-    "Construction Equipment",
-    "Photography Equipment",
-    "Vehicles & Transportation",
-    "Agriculture Equipment",
-    "Electronics",
-    "Event Equipment",
-]
-
-const categoryOptions = categories.map((value) => ({ value, label: value }))
-
-const conditionOptions = ["Excellent", "Good", "Fair"].map((value) => ({
-    value,
-    label: value,
-}))
-
-const rentalTypeOptions = [
-    { value: "daily", label: "Daily" },
-    { value: "weekly", label: "Weekly" },
-    { value: "monthly", label: "Monthly" },
-]
-
-const initialForm = {
-    name: "",
-    description: "",
-    category: categories[0],
-    location: "",
-    price: "",
-    rentalType: "daily",
-    quantity: "1",
-    condition: "Excellent",
-    brand: "",
-    model: "",
-    image: "",
-    terms: "Available for verified renters. Handle with care.",
-}
+const initialForm = initialEquipmentForm
 
 export function AddEquipmentView() {
     const { name, email } = useDashboard()
@@ -93,12 +59,7 @@ export function AddEquipmentView() {
             return
         }
 
-        const equipmentData: EquipmentFormData = {
-            ...form,
-            status: "pending",
-            ownerName: name,
-            ownerEmail: email,
-        }
+        const equipmentData: EquipmentFormData = { ...form }
 
         try {
             const result = await createEquipment(equipmentData)
@@ -195,7 +156,7 @@ export function AddEquipmentView() {
                                     }
                                     rows={4}
                                     placeholder="Describe the equipment, its condition and what's included..."
-                                    className={`${fieldClass} h-auto resize-y`}
+                                    className={`${equipmentFieldClass} h-auto resize-y`}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -210,7 +171,7 @@ export function AddEquipmentView() {
                                 >
                                     <SelectTrigger
                                         id="category"
-                                        className={selectClass}
+                                        className={equipmentSelectClass}
                                     >
                                         <SelectValue />
                                     </SelectTrigger>
@@ -240,7 +201,7 @@ export function AddEquipmentView() {
                                 >
                                     <SelectTrigger
                                         id="condition"
-                                        className={selectClass}
+                                        className={equipmentSelectClass}
                                     >
                                         <SelectValue />
                                     </SelectTrigger>
@@ -315,7 +276,7 @@ export function AddEquipmentView() {
                                 >
                                     <SelectTrigger
                                         id="rentalType"
-                                        className={selectClass}
+                                        className={equipmentSelectClass}
                                     >
                                         <SelectValue />
                                     </SelectTrigger>
@@ -398,7 +359,7 @@ export function AddEquipmentView() {
                                         update("terms", event.target.value)
                                     }
                                     rows={3}
-                                    className={`${fieldClass} h-auto resize-y`}
+                                    className={`${equipmentFieldClass} h-auto resize-y`}
                                 />
                             </div>
                         </CardContent>

@@ -1,7 +1,5 @@
 "use client"
 
-import Link from "next/link"
-import * as React from "react"
 import {
     Boxes,
     Check,
@@ -13,10 +11,22 @@ import {
     Wallet,
     X,
 } from "lucide-react"
+import Link from "next/link"
+import * as React from "react"
 import { toast } from "sonner"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+
+import {
+    currency,
+    equipment as seedEquipment,
+    type Equipment,
+} from "@/lib/dashboard-data"
+import { getMyEquipments } from "@/lib/my-equipments-api"
+
+import { DeleteEquipmentDialog } from "./delete-equipment-dialog"
+import { EquipmentThumb } from "./equipment-thumb"
 
 import { useDashboard } from "./dashboard-context"
 import {
@@ -26,21 +36,54 @@ import {
     SearchInput,
     StatCard,
     StatusBadge,
-    ToneTile,
     type Column,
 } from "./dashboard-ui"
-import {
-    currency,
-    equipment as seedEquipment,
-    type Equipment,
-} from "@/lib/dashboard-data"
 
 export function EquipmentView() {
-    const { role } = useDashboard()
+    const { role, email } = useDashboard()
     const isAdmin = role === "admin"
     const [tab, setTab] = React.useState("all")
     const [query, setQuery] = React.useState("")
-    const [items, setItems] = React.useState(seedEquipment)
+    const [items, setItems] = React.useState<Equipment[]>(
+        isAdmin ? seedEquipment : []
+    )
+    const [loading, setLoading] = React.useState(!isAdmin)
+    const [error, setError] = React.useState<string | null>(null)
+    const [reloadKey, setReloadKey] = React.useState(0)
+    const [deleting, setDeleting] = React.useState<Equipment | null>(null)
+
+    React.useEffect(() => {
+        if (isAdmin) return
+
+        const controller = new AbortController()
+
+        getMyEquipments(controller.signal)
+            .then((rows) => setItems(rows))
+            .catch((caught: Error) => {
+                if (controller.signal.aborted) return
+                setError(caught.message)
+                toast.error(caught.message)
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false)
+            })
+
+        return () => controller.abort()
+    }, [isAdmin, reloadKey])
+
+    function retry() {
+        setError(null)
+        setLoading(true)
+        setReloadKey((key) => key + 1)
+    }
+
+    const approvedCount = items.filter(
+        (item) => item.status === "approved"
+    ).length
+    const pendingCount = items.filter((item) => item.status === "pending").length
+    const rejectedCount = items.filter(
+        (item) => item.status === "rejected"
+    ).length
 
     const filtered = React.useMemo(
         () =>
@@ -69,15 +112,18 @@ export function EquipmentView() {
             header: "Equipment",
             render: (row) => (
                 <div className="flex items-center gap-3">
-                    <ToneTile
-                        tone={row.tone}
-                        icon={Boxes}
-                        className="size-10 shrink-0 rounded-lg"
-                    />
+                    <EquipmentThumb key={row.id} row={row} />
                     <div className="min-w-0">
-                        <p className="truncate font-medium">{row.name}</p>
+                        <p className="truncate font-medium">
+                            <Link
+                                href={`/equipment/${encodeURIComponent(row.id)}`}
+                                className="hover:text-primary hover:underline hover:underline-offset-2"
+                            >
+                                {row.name}
+                            </Link>
+                        </p>
                         <p className="text-xs text-muted-foreground">
-                            {row.category} · {row.id}
+                            {row.category} · {row.id.length > 10 ? row.id.slice(-6) : row.id}
                         </p>
                     </div>
                 </div>
@@ -116,9 +162,9 @@ export function EquipmentView() {
         {
             key: "earnings",
             header: "Earnings",
-            render: (row) => (
-                <span className="font-medium tabular-nums">
-                    {currency(row.earnings)}
+            render: () => (
+                <span className="text-muted-foreground" title="Rental earnings are not tracked yet">
+                    —
                 </span>
             ),
         },
@@ -132,27 +178,31 @@ export function EquipmentView() {
             header: "Actions",
             render: (row) => (
                 <div className="flex items-center gap-1">
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
+                    <Link
+                        href={`/equipment/${encodeURIComponent(row.id)}`}
                         aria-label={`View ${row.name}`}
-                        onClick={() => toast.info("Details view comes with the API.")}
+                        className={buttonVariants({
+                            variant: "ghost",
+                            size: "icon-sm",
+                        })}
                     >
                         <Eye aria-hidden />
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
+                    </Link>
+                    <Link
+                        href={`/dashboard/equipment/${encodeURIComponent(row.id)}/edit`}
                         aria-label={`Edit ${row.name}`}
-                        onClick={() => toast.info("Editing comes with the API.")}
+                        className={buttonVariants({
+                            variant: "ghost",
+                            size: "icon-sm",
+                        })}
                     >
                         <Pencil aria-hidden />
-                    </Button>
+                    </Link>
                     <Button
                         variant="ghost"
                         size="icon-sm"
                         aria-label={`Delete ${row.name}`}
-                        onClick={() => toast.error("Deletion comes with the API.")}
+                        onClick={() => setDeleting(row)}
                     >
                         <Trash2 aria-hidden />
                     </Button>
@@ -167,15 +217,18 @@ export function EquipmentView() {
             header: "Equipment",
             render: (row) => (
                 <div className="flex items-center gap-3">
-                    <ToneTile
-                        tone={row.tone}
-                        icon={Boxes}
-                        className="size-10 shrink-0 rounded-lg"
-                    />
+                    <EquipmentThumb key={row.id} row={row} />
                     <div className="min-w-0">
-                        <p className="truncate font-medium">{row.name}</p>
+                        <p className="truncate font-medium">
+                            <Link
+                                href={`/equipment/${encodeURIComponent(row.id)}`}
+                                className="hover:text-primary hover:underline hover:underline-offset-2"
+                            >
+                                {row.name}
+                            </Link>
+                        </p>
                         <p className="text-xs text-muted-foreground">
-                            {row.category} · {row.id}
+                            {row.category} · {row.id.length > 10 ? row.id.slice(-6) : row.id}
                         </p>
                     </div>
                 </div>
@@ -244,14 +297,16 @@ export function EquipmentView() {
                     >
                         <X aria-hidden />
                     </Button>
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
+                    <Link
+                        href={`/equipment/${encodeURIComponent(row.id)}`}
                         aria-label={`View ${row.name}`}
-                        onClick={() => toast.info("Details view comes with the API.")}
+                        className={buttonVariants({
+                            variant: "ghost",
+                            size: "icon-sm",
+                        })}
                     >
                         <Eye aria-hidden />
-                    </Button>
+                    </Link>
                 </div>
             ),
         },
@@ -293,10 +348,7 @@ export function EquipmentView() {
                         />
                         <StatCard
                             label="Pending review"
-                            value={String(
-                                items.filter((item) => item.status === "pending")
-                                    .length
-                            )}
+                            value={String(pendingCount)}
                             hint="needs a decision"
                             icon={ClipboardList}
                             tone="amber"
@@ -317,32 +369,23 @@ export function EquipmentView() {
                         <StatCard
                             label="Listed equipment"
                             value={String(items.length)}
-                            change={20}
-                            hint="2 awaiting review"
+                            hint={`${pendingCount} awaiting review`}
                             icon={Boxes}
                             tone="amber"
-                            spark={[2, 3, 3, 4, 5, 5, 6]}
                         />
                         <StatCard
                             label="Approved listings"
-                            value={String(
-                                items.filter(
-                                    (item) => item.status === "approved"
-                                ).length
-                            )}
+                            value={String(approvedCount)}
                             hint="visible to renters"
                             icon={ClipboardList}
                             tone="teal"
-                            spark={[1, 2, 2, 3, 3, 4, 4]}
                         />
                         <StatCard
-                            label="Total earnings"
-                            value={currency(13080)}
-                            change={22}
-                            hint="from 9 rentals"
+                            label="Awaiting review"
+                            value={String(pendingCount)}
+                            hint={`${rejectedCount} rejected`}
                             icon={Wallet}
                             tone="violet"
-                            spark={[2400, 3800, 5200, 6800, 8900, 11000, 13080]}
                         />
                     </>
                 )}
@@ -358,23 +401,17 @@ export function EquipmentView() {
                             {
                                 value: "approved",
                                 label: "Approved",
-                                count: items.filter(
-                                    (item) => item.status === "approved"
-                                ).length,
+                                count: approvedCount,
                             },
                             {
                                 value: "pending",
                                 label: "Pending",
-                                count: items.filter(
-                                    (item) => item.status === "pending"
-                                ).length,
+                                count: pendingCount,
                             },
                             {
                                 value: "rejected",
                                 label: "Rejected",
-                                count: items.filter(
-                                    (item) => item.status === "rejected"
-                                ).length,
+                                count: rejectedCount,
                             },
                         ]}
                     />
@@ -389,16 +426,45 @@ export function EquipmentView() {
                         columns={isAdmin ? adminColumns : ownerColumns}
                         data={filtered}
                         rowKey={(row) => row.id}
-                        emptyLabel="No equipment matches your filters."
+                        emptyLabel={
+                            isAdmin
+                                ? "No equipment matches your filters."
+                                : loading
+                                    ? "Loading your equipment..."
+                                    : error
+                                        ? error
+                                        : "No equipment yet. Add your first listing."
+                        }
                     />
                 </div>
                 <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
                     <span>
-                        Showing {filtered.length} of {items.length} demo listings
+                        Showing {filtered.length} of {items.length}{" "}
+                        {isAdmin ? "demo listings" : "your listings"}
                     </span>
-                    <span>Static data · API coming next</span>
+                    {isAdmin ? (
+                        <span>Static data · moderation demo</span>
+                    ) : error ? (
+                        <Button
+                            variant="link"
+                            size="xs"
+                            className="px-0 text-destructive"
+                            onClick={retry}
+                        >
+                            Retry loading
+                        </Button>
+                    ) : loading ? (
+                        <span>Loading your listings...</span>
+                    ) : (
+                        <span className="truncate">Live data · {email}</span>
+                    )}
                 </div>
             </Card>
+
+            <DeleteEquipmentDialog
+                equipment={deleting}
+                onClose={() => setDeleting(null)}
+            />
         </div>
     )
 }

@@ -52,7 +52,7 @@ function ShellSkeleton() {
     )
 }
 
-function SignInPrompt() {
+function SignInPrompt({ pathname }: { pathname: string }) {
     return (
         <div className="flex min-h-[calc(100svh-4rem)] items-center justify-center bg-muted/20 px-4">
             <div className="w-full max-w-sm rounded-2xl border bg-card p-8 text-center shadow-sm">
@@ -67,7 +67,7 @@ function SignInPrompt() {
                     analytics.
                 </p>
                 <Link
-                    href="/login"
+                    href={`/login?next=${encodeURIComponent(pathname)}`}
                     className={buttonVariants({ className: "mt-6 w-full" })}
                 >
                     Log in to continue
@@ -149,7 +149,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     }
 
     if (isPending) return <ShellSkeleton />
-    if (!user) return <SignInPrompt />
+    if (!user) return <SignInPrompt pathname={pathname} />
 
     return (
         <DashboardProvider

@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { signUp } from "@/lib/auth-client"
+import { safeNextPath } from "@/lib/auth-redirect"
 import { cn } from "@/lib/utils"
 
 type UserRole = "customer" | "owner" | "admin"
@@ -78,8 +79,9 @@ const roleOptions: {
         },
     ]
 
-export function RegisterForm() {
+export function RegisterForm({ next }: { next?: string }) {
     const router = useRouter()
+    const destination = safeNextPath(next)
     const [name, setName] = React.useState("")
     const [email, setEmail] = React.useState("")
     const [password, setPassword] = React.useState("")
@@ -152,7 +154,7 @@ export function RegisterForm() {
             }
 
             toast.success("Account created. Welcome to Rentora!")
-            router.push("/dashboard")
+            router.push(destination)
             router.refresh()
         } catch {
             fail("Could not create your account right now. Please try again.")
@@ -389,14 +391,18 @@ export function RegisterForm() {
                         </Button>
 
                         <AuthDivider />
-                        <GoogleAuthButton mode="register" disabled={pending} />
+                        <GoogleAuthButton
+                            mode="register"
+                            next={destination}
+                            disabled={pending}
+                        />
                     </form>
                 </CardContent>
 
                 <CardFooter className="justify-center gap-1.5 text-sm text-muted-foreground">
                     Already have an account?
                     <Link
-                        href="/login"
+                        href={`/login?next=${encodeURIComponent(destination)}`}
                         className="font-medium text-primary underline-offset-4 hover:underline"
                     >
                         Log in

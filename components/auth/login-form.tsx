@@ -28,14 +28,16 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { signIn } from "@/lib/auth-client"
+import { safeNextPath } from "@/lib/auth-redirect"
 import {
     demoAccountLabels,
     demoAccounts,
     type DemoRole,
 } from "@/lib/demo-accounts"
 
-export function LoginForm() {
+export function LoginForm({ next }: { next?: string }) {
     const router = useRouter()
+    const destination = safeNextPath(next)
     const [email, setEmail] = React.useState("")
     const [password, setPassword] = React.useState("")
     const [showPassword, setShowPassword] = React.useState(false)
@@ -64,7 +66,7 @@ export function LoginForm() {
             }
 
             toast.success(successMessage)
-            router.push("/dashboard")
+            router.push(destination)
             router.refresh()
         } catch {
             const message = "Could not sign in right now. Please try again."
@@ -196,7 +198,11 @@ export function LoginForm() {
                         </Button>
 
                         <AuthDivider />
-                        <GoogleAuthButton mode="login" disabled={pending} />
+                        <GoogleAuthButton
+                            mode="login"
+                            next={destination}
+                            disabled={pending}
+                        />
 
                         <div className="grid gap-2 rounded-lg border border-dashed bg-muted/40 p-3">
                             <p className="text-xs font-medium text-muted-foreground">
@@ -227,7 +233,7 @@ export function LoginForm() {
                 <CardFooter className="justify-center gap-1.5 text-sm text-muted-foreground">
                     New to Rentora?
                     <Link
-                        href="/register"
+                        href={`/register?next=${encodeURIComponent(destination)}`}
                         className="font-medium text-primary underline-offset-4 hover:underline"
                     >
                         Create an account

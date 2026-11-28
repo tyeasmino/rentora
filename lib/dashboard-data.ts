@@ -50,6 +50,12 @@ export type Equipment = {
     owner: string
     earnings: number
     tone: Tone
+    image?: string
+    description?: string
+    condition?: string
+    brand?: string
+    model?: string
+    terms?: string
 }
 
 export type PlatformUser = {

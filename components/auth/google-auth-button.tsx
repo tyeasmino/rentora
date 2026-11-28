@@ -5,9 +5,11 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { signIn } from "@/lib/auth-client"
+import { safeNextPath } from "@/lib/auth-redirect"
 
 type GoogleAuthButtonProps = {
     mode?: "login" | "register"
+    next?: string
     disabled?: boolean
 }
 
@@ -46,9 +48,11 @@ export function AuthDivider() {
 
 export function GoogleAuthButton({
     mode = "login",
+    next,
     disabled = false,
 }: GoogleAuthButtonProps) {
     const [pending, setPending] = React.useState(false)
+    const destination = safeNextPath(next)
 
     async function handleClick() {
         setPending(true)
@@ -56,8 +60,8 @@ export function GoogleAuthButton({
         try {
             const { error } = await signIn.social({
                 provider: "google",
-                callbackURL: "/dashboard",
-                newUserCallbackURL: "/dashboard",
+                callbackURL: destination,
+                newUserCallbackURL: destination,
                 errorCallbackURL: mode === "register" ? "/register" : "/login",
             })
 
