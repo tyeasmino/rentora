@@ -1,19 +1,10 @@
-export type EquipmentFormData = {
-  name: string
-  description: string
-  category: string
-  location: string
-  price: string
-  rentalType: string
-  quantity: string
-  condition: string
-  brand: string
-  model: string
-  image: string
-  terms: string
-}
+import type {
+  EquipmentFormData,
+  EquipmentUpdate,
+} from "@/lib/types/equipment"
 
-export type EquipmentUpdate = Partial<EquipmentFormData> & { status?: string }
+// Re-exported so `@/lib/actions/equipments` consumers keep working.
+export type { EquipmentFormData, EquipmentUpdate }
 
 async function request(url: string, init: RequestInit) {
   const response = await fetch(url, {
@@ -23,7 +14,8 @@ async function request(url: string, init: RequestInit) {
       ...init.headers,
     },
   })
-  const result = await response.json()
+  // DELETE may answer with an empty body (204).
+  const result = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(result?.error ?? "Request failed")
   }
@@ -41,4 +33,9 @@ export const updateEquipment = async (id: string, data: EquipmentUpdate) =>
   request(`/api/equipments/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(data),
+  })
+
+export const deleteEquipment = async (equipmentId: string) =>
+  request(`/api/equipments/${equipmentId}`, {
+    method: "DELETE",
   })

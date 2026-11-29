@@ -1,15 +1,21 @@
 import type { DashboardRole } from "@/lib/dashboard"
+import type {
+    Equipment,
+    EquipmentStatus,
+    RentalType,
+    Tone,
+} from "@/lib/types/equipment"
+
+// Kept at the old paths so existing imports keep working.
+export type { Equipment, EquipmentStatus, RentalType, Tone }
 
 /**
  * Demo-only data. Every screen in the dashboard reads from here until the
  * MongoDB / API layer is wired in.
  */
 
-export type Tone = "violet" | "sky" | "teal" | "amber" | "rose" | "lime"
-
 export type PaymentStatus = "paid" | "pending" | "failed" | "refunded"
 export type BookingStatus = "confirmed" | "pending" | "completed" | "cancelled"
-export type EquipmentStatus = "approved" | "pending" | "rejected"
 
 export type Rental = {
     id: string
@@ -32,30 +38,10 @@ export type Favorite = {
     category: string
     location: string
     price: number
-    rentalType: "daily" | "weekly" | "monthly"
+    rentalType: RentalType
     owner: string
     rating: number
     tone: Tone
-}
-
-export type Equipment = {
-    id: string
-    name: string
-    category: string
-    location: string
-    price: number
-    rentalType: "daily" | "weekly" | "monthly"
-    quantity: number
-    status: EquipmentStatus
-    owner: string
-    earnings: number
-    tone: Tone
-    image?: string
-    description?: string
-    condition?: string
-    brand?: string
-    model?: string
-    terms?: string
 }
 
 export type PlatformUser = {

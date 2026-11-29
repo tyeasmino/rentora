@@ -1,11 +1,12 @@
 "use client"
 
-import { Trash2, TriangleAlert } from "lucide-react"
-import { toast } from "sonner"
+import { LoaderCircle, Trash2, TriangleAlert } from "lucide-react"
+import * as React from "react"
+
+import { toastActionError } from "@/lib/toast"
 
 import {
     AlertDialog,
-    AlertDialogAction,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -13,16 +14,16 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
 import { currency, type Equipment } from "@/lib/dashboard-data"
 
+import { IconTile, StatusBadge } from "./dashboard-ui"
 import { EquipmentThumb } from "./equipment-thumb"
-import { StatusBadge } from "./dashboard-ui"
 
 type DeleteEquipmentDialogProps = {
     equipment: Equipment | null
     onClose: () => void
-    /** Wired to the delete API later. Until then, confirmation stays local. */
-    onConfirm?: (equipment: Equipment) => void
+    onConfirm: (equipment: Equipment) => Promise<void>
 }
 
 export function DeleteEquipmentDialog({
@@ -30,32 +31,45 @@ export function DeleteEquipmentDialog({
     onClose,
     onConfirm,
 }: DeleteEquipmentDialogProps) {
+    const [deleting, setDeleting] = React.useState(false)
+    const deletingRef = React.useRef(false)
+
     if (!equipment) return null
 
     const selected = equipment
 
-    function handleConfirm() {
-        if (onConfirm) {
-            onConfirm(selected)
-        } else {
-            toast.info("Delete API is not connected yet.")
+    async function handleConfirm() {
+        if (deletingRef.current) return
+
+        deletingRef.current = true
+        setDeleting(true)
+
+        try {
+            await onConfirm(selected)
+            onClose()
+        } catch (caught) {
+            toastActionError(
+                caught,
+                "Could not delete the listing. Please try again."
+            )
+        } finally {
+            deletingRef.current = false
+            setDeleting(false)
         }
-        onClose()
     }
 
     return (
         <AlertDialog
             open
             onOpenChange={(open) => {
-                if (!open) onClose()
+                // Request chalthakale dialog ta khola rakhi.
+                if (!open && !deletingRef.current) onClose()
             }}
         >
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <div className="flex items-start gap-3.5">
-                        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive">
-                            <TriangleAlert className="size-5" aria-hidden />
-                        </span>
+                        <IconTile icon={TriangleAlert} variant="destructive" />
                         <div className="min-w-0">
                             <AlertDialogTitle>Delete equipment?</AlertDialogTitle>
                             <AlertDialogDescription>
@@ -79,11 +93,21 @@ export function DeleteEquipmentDialog({
                 </div>
 
                 <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleConfirm}>
-                        <Trash2 aria-hidden />
-                        Delete equipment
-                    </AlertDialogAction>
+                    <AlertDialogCancel disabled={deleting}>
+                        Cancel
+                    </AlertDialogCancel>
+                    <Button
+                        variant="destructive"
+                        disabled={deleting}
+                        onClick={() => void handleConfirm()}
+                    >
+                        {deleting ? (
+                            <LoaderCircle className="animate-spin" aria-hidden />
+                        ) : (
+                            <Trash2 aria-hidden />
+                        )}
+                        {deleting ? "Deleting..." : "Delete equipment"}
+                    </Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

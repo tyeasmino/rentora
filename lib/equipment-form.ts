@@ -1,5 +1,15 @@
 import { cn } from "cn"
 
+import {
+    RENTAL_TYPES,
+    type EquipmentFormValues,
+    type RentalType,
+    type SelectOption,
+} from "@/lib/types/equipment"
+
+// Re-exported so existing imports from this module keep working.
+export type { EquipmentFormValues, SelectOption }
+
 export const equipmentFieldClass =
     "h-9 w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
 
@@ -7,8 +17,6 @@ export const equipmentSelectClass = cn(
     equipmentFieldClass,
     "data-[size=default]:h-9"
 )
-
-export type SelectOption = { value: string; label: string }
 
 export const equipmentCategories = [
     "Construction Equipment",
@@ -27,26 +35,10 @@ export const conditionOptions: SelectOption[] = ["Excellent", "Good", "Fair"].ma
     (value) => ({ value, label: value })
 )
 
-export const rentalTypeOptions: SelectOption[] = [
-    { value: "daily", label: "Daily" },
-    { value: "weekly", label: "Weekly" },
-    { value: "monthly", label: "Monthly" },
-]
-
-export type EquipmentFormValues = {
-    name: string
-    description: string
-    category: string
-    location: string
-    price: string
-    rentalType: string
-    quantity: string
-    condition: string
-    brand: string
-    model: string
-    image: string
-    terms: string
-}
+export const rentalTypeOptions: SelectOption[] = RENTAL_TYPES.map((value) => ({
+    value,
+    label: value.charAt(0).toUpperCase() + value.slice(1),
+}))
 
 export const initialEquipmentForm: EquipmentFormValues = {
     name: "",
@@ -80,8 +72,8 @@ export function toEquipmentForm(row: FormSource): EquipmentFormValues {
         category: text(row.category, equipmentCategories[0]),
         location: text(row.location),
         price: text(row.price),
-        rentalType: ["daily", "weekly", "monthly"].includes(rentalType)
-            ? rentalType
+        rentalType: (RENTAL_TYPES as readonly string[]).includes(rentalType)
+            ? (rentalType as RentalType)
             : "daily",
         quantity: text(row.quantity, "1"),
         condition: text(row.condition, "Excellent"),

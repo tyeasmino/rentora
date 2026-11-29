@@ -4,9 +4,25 @@ import * as React from "react"
 import { ArrowDownRight, ArrowUpRight, Search } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
+import { CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
+import { Label } from "@/components/ui/label"
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
 import type { Tone } from "@/lib/dashboard-data"
+import {
+    equipmentFieldClass,
+    equipmentSelectClass,
+    type SelectOption,
+} from "@/lib/equipment-form"
+import { cn } from "@/lib/utils"
 
 import { MiniSparkline } from "./charts"
 
@@ -115,6 +131,182 @@ export function SectionHeader({
                 )}
             </div>
             {action}
+        </div>
+    )
+}
+
+type IconTileVariant = "primary" | "destructive" | "muted"
+
+const iconTileStyles: Record<
+    IconTileVariant,
+    { wrapper: string; icon: string }
+> = {
+    primary: {
+        wrapper:
+            "grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary",
+        icon: "size-4",
+    },
+    destructive: {
+        wrapper:
+            "grid size-11 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive",
+        icon: "size-5",
+    },
+    muted: {
+        wrapper:
+            "grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground",
+        icon: "size-5",
+    },
+}
+
+export function IconTile({
+    icon: Icon,
+    variant = "primary",
+    className,
+    iconClassName,
+}: {
+    icon: LucideIcon
+    variant?: IconTileVariant
+    className?: string
+    iconClassName?: string
+}) {
+    const styles = iconTileStyles[variant]
+    return (
+        <span className={cn(styles.wrapper, className)}>
+            <Icon className={cn(styles.icon, iconClassName)} aria-hidden />
+        </span>
+    )
+}
+
+export function FormSectionHeader({
+    icon,
+    title,
+    description,
+}: {
+    icon: LucideIcon
+    title: string
+    description?: string
+}) {
+    return (
+        <CardHeader className="border-b pb-4">
+            <div className="flex items-center gap-3">
+                <IconTile icon={icon} variant="primary" />
+                <div>
+                    <CardTitle>{title}</CardTitle>
+                    {description && (
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {description}
+                        </p>
+                    )}
+                </div>
+            </div>
+        </CardHeader>
+    )
+}
+
+export function EquipmentTextField({
+    id,
+    label,
+    value,
+    onChange,
+    placeholder,
+    type,
+    min,
+    wide = false,
+    className,
+}: {
+    id: string
+    label: string
+    value: string
+    onChange: (value: string) => void
+    placeholder?: string
+    type?: React.HTMLInputTypeAttribute
+    min?: string
+    wide?: boolean
+    className?: string
+}) {
+    return (
+        <div className={cn("space-y-2", wide && "sm:col-span-2")}>
+            <Label htmlFor={id}>{label}</Label>
+            <Input
+                id={id}
+                type={type}
+                min={min}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                placeholder={placeholder}
+                className={className}
+            />
+        </div>
+    )
+}
+
+export function EquipmentTextareaField({
+    id,
+    label,
+    value,
+    onChange,
+    rows,
+    placeholder,
+    wide = false,
+}: {
+    id: string
+    label: string
+    value: string
+    onChange: (value: string) => void
+    rows: number
+    placeholder?: string
+    wide?: boolean
+}) {
+    return (
+        <div className={cn("space-y-2", wide && "sm:col-span-2")}>
+            <Label htmlFor={id}>{label}</Label>
+            <Textarea
+                id={id}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                rows={rows}
+                placeholder={placeholder}
+                className={`${equipmentFieldClass} h-auto resize-y`}
+            />
+        </div>
+    )
+}
+
+export function EquipmentSelectField({
+    id,
+    label,
+    value,
+    options,
+    onChange,
+}: {
+    id: string
+    label: string
+    value: string
+    options: SelectOption[]
+    onChange: (value: string) => void
+}) {
+    return (
+        <div className="space-y-2">
+            <Label htmlFor={id}>{label}</Label>
+            <Select
+                modal={false}
+                items={options}
+                value={value}
+                onValueChange={(next) => onChange(next ?? "")}
+            >
+                <SelectTrigger id={id} className={equipmentSelectClass}>
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                        {options.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                    </SelectGroup>
+                </SelectContent>
+            </Select>
         </div>
     )
 }
@@ -424,9 +616,7 @@ export function EmptyState({
 }) {
     return (
         <div className="flex flex-col items-center justify-center gap-3 px-4 py-14 text-center">
-            <span className="grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground">
-                <Icon className="size-5" aria-hidden />
-            </span>
+            <IconTile icon={Icon} variant="muted" />
             <div>
                 <p className="font-medium">{title}</p>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">

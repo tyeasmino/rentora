@@ -23,6 +23,7 @@ import {
     equipment as seedEquipment,
     type Equipment,
 } from "@/lib/dashboard-data"
+import { deleteEquipment } from "@/lib/actions/equipments"
 import { getMyEquipments } from "@/lib/my-equipments-api"
 
 import { DeleteEquipmentDialog } from "./delete-equipment-dialog"
@@ -75,6 +76,18 @@ export function EquipmentView() {
         setError(null)
         setLoading(true)
         setReloadKey((key) => key + 1)
+    }
+
+    async function handleDelete(selected: Equipment) {
+        const result = await deleteEquipment(selected.id)
+        if (result?.acknowledged === false) {
+            throw new Error("The server did not accept the delete.")
+        }
+
+        setItems((current) =>
+            current.filter((item) => item.id !== selected.id)
+        )
+        toast.success(`"${selected.name}" deleted.`)
     }
 
     const approvedCount = items.filter(
@@ -464,6 +477,7 @@ export function EquipmentView() {
             <DeleteEquipmentDialog
                 equipment={deleting}
                 onClose={() => setDeleting(null)}
+                onConfirm={handleDelete}
             />
         </div>
     )

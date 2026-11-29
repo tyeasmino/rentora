@@ -42,3 +42,25 @@ export async function PUT(
         }),
     })
 }
+
+export async function DELETE(
+    _request: Request,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    const actor = await getSessionActor()
+    if (!actor) {
+        return Response.json(
+            { error: "Sign in to delete equipment." },
+            { status: 401 }
+        )
+    }
+
+    const { id } = await params
+    return forwardToApi(`/equipments/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        body: JSON.stringify({
+            ownerEmail: actor.email,
+            actorRole: actor.role,
+        }),
+    })
+}

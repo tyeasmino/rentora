@@ -1,23 +1,7 @@
-export type EquipmentListing = {
-    id: string
-    name: string
-    description: string
-    category: string
-    location: string
-    price: number | string
-    rentalType: string
-    quantity: number | string
-    condition: string
-    brand: string
-    model: string
-    image: string
-    terms: string
-    status: string
-    ownerName: string
-    ownerEmail: string
-    createdAt?: string
-    updatedAt?: string
-}
+import type { EquipmentListing } from "@/lib/types/equipment"
+
+// Re-exported so existing imports from this module keep working.
+export type { EquipmentListing }
 
 type RawEquipment = Omit<EquipmentListing, "id"> & { _id?: unknown }
 

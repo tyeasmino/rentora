@@ -1,23 +1,12 @@
-import type { Equipment, EquipmentStatus, Tone } from "@/lib/dashboard-data"
+import type {
+    Equipment,
+    EquipmentStatus,
+    MyEquipmentRow,
+    Tone,
+} from "@/lib/types/equipment"
 
-export type MyEquipmentRow = {
-    _id?: string
-    name?: string
-    category?: string
-    location?: string
-    price?: number | string
-    rentalType?: string
-    quantity?: number | string
-    condition?: string
-    description?: string
-    brand?: string
-    model?: string
-    terms?: string
-    status?: string
-    ownerName?: string
-    ownerEmail?: string
-    image?: string
-}
+// Re-exported so existing imports from this module keep working.
+export type { MyEquipmentRow }
 
 const tones: Tone[] = ["violet", "sky", "teal", "amber", "rose", "lime"]
 

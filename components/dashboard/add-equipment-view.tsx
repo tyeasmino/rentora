@@ -17,15 +17,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
 
 import {
     createEquipment,
@@ -34,13 +25,20 @@ import {
 import {
     categoryOptions,
     conditionOptions,
-    equipmentFieldClass,
-    equipmentSelectClass,
     initialEquipmentForm,
     rentalTypeOptions,
 } from "@/lib/equipment-form"
+import { toastActionError } from "@/lib/toast"
 import { useDashboard } from "./dashboard-context"
-import { PageHeader, StatusBadge, ToneTile } from "./dashboard-ui"
+import {
+    EquipmentSelectField,
+    EquipmentTextareaField,
+    EquipmentTextField,
+    FormSectionHeader,
+    PageHeader,
+    StatusBadge,
+    ToneTile,
+} from "./dashboard-ui"
 
 const initialForm = initialEquipmentForm
 
@@ -69,8 +67,11 @@ export function AddEquipmentView() {
             }
             setForm(initialForm)
             toast.success("Listing saved with Pending status.")
-        } catch {
-            toast.error("Could not save the listing. Please try again.")
+        } catch (caught) {
+            toastActionError(
+                caught,
+                "Could not save the listing. Please try again."
+            )
         }
     }
 
@@ -90,32 +91,20 @@ export function AddEquipmentView() {
             >
                 <div className="space-y-4">
                     <Card>
-                        <CardHeader className="border-b pb-4">
-                            <div className="flex items-center gap-3">
-                                <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
-                                    <Boxes className="size-4" aria-hidden />
-                                </span>
-                                <div>
-                                    <CardTitle>Basic information</CardTitle>
-                                    <p className="mt-1 text-sm text-muted-foreground">
-                                        Help renters understand what they&apos;re
-                                        booking.
-                                    </p>
-                                </div>
-                            </div>
-                        </CardHeader>
+                        <FormSectionHeader
+                            icon={Boxes}
+                            title="Basic information"
+                            description="Help renters understand what they're booking."
+                        />
                         <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
-                            <div className="space-y-2 sm:col-span-2">
-                                <Label htmlFor="name">Equipment name</Label>
-                                <Input
-                                    id="name"
-                                    value={form.name}
-                                    onChange={(event) =>
-                                        update("name", event.target.value)
-                                    }
-                                    placeholder="e.g. Excavator XL 220"
-                                />
-                            </div>
+                            <EquipmentTextField
+                                id="name"
+                                label="Equipment name"
+                                value={form.name}
+                                onChange={(value) => update("name", value)}
+                                placeholder="e.g. Excavator XL 220"
+                                wide
+                            />
                             <div className="space-y-2 sm:col-span-2">
                                 <Label htmlFor="image">Equipment photo URL</Label>
                                 <div className="flex items-start gap-3">
@@ -146,222 +135,105 @@ export function AddEquipmentView() {
                                     type.
                                 </p>
                             </div>
-                            <div className="space-y-2 sm:col-span-2">
-                                <Label htmlFor="description">Description</Label>
-                                <Textarea
-                                    id="description"
-                                    value={form.description}
-                                    onChange={(event) =>
-                                        update("description", event.target.value)
-                                    }
-                                    rows={4}
-                                    placeholder="Describe the equipment, its condition and what's included..."
-                                    className={`${equipmentFieldClass} h-auto resize-y`}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="category">Category</Label>
-                                <Select
-                                    modal={false}
-                                    items={categoryOptions}
-                                    value={form.category}
-                                    onValueChange={(value) =>
-                                        update("category", value ?? "")
-                                    }
-                                >
-                                    <SelectTrigger
-                                        id="category"
-                                        className={equipmentSelectClass}
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent alignItemWithTrigger={false}>
-                                        <SelectGroup>
-                                            {categoryOptions.map((option) => (
-                                                <SelectItem
-                                                    key={option.value}
-                                                    value={option.value}
-                                                >
-                                                    {option.label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="condition">Condition</Label>
-                                <Select
-                                    modal={false}
-                                    items={conditionOptions}
-                                    value={form.condition}
-                                    onValueChange={(value) =>
-                                        update("condition", value ?? "")
-                                    }
-                                >
-                                    <SelectTrigger
-                                        id="condition"
-                                        className={equipmentSelectClass}
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent alignItemWithTrigger={false}>
-                                        <SelectGroup>
-                                            {conditionOptions.map((option) => (
-                                                <SelectItem
-                                                    key={option.value}
-                                                    value={option.value}
-                                                >
-                                                    {option.label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                            <EquipmentTextareaField
+                                id="description"
+                                label="Description"
+                                value={form.description}
+                                onChange={(value) =>
+                                    update("description", value)
+                                }
+                                rows={4}
+                                placeholder="Describe the equipment, its condition and what's included..."
+                                wide
+                            />
+                            <EquipmentSelectField
+                                id="category"
+                                label="Category"
+                                value={form.category}
+                                options={categoryOptions}
+                                onChange={(value) => update("category", value)}
+                            />
+                            <EquipmentSelectField
+                                id="condition"
+                                label="Condition"
+                                value={form.condition}
+                                options={conditionOptions}
+                                onChange={(value) => update("condition", value)}
+                            />
                         </CardContent>
                     </Card>
 
                     <Card>
-                        <CardHeader className="border-b pb-4">
-                            <div className="flex items-center gap-3">
-                                <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
-                                    <MapPin className="size-4" aria-hidden />
-                                </span>
-                                <div>
-                                    <CardTitle>Location &amp; pricing</CardTitle>
-                                    <p className="mt-1 text-sm text-muted-foreground">
-                                        Set where the item is available and how
-                                        it&apos;s priced.
-                                    </p>
-                                </div>
-                            </div>
-                        </CardHeader>
+                        <FormSectionHeader
+                            icon={MapPin}
+                            title="Location & pricing"
+                            description="Set where the item is available and how it's priced."
+                        />
                         <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
-                            <div className="space-y-2 sm:col-span-2">
-                                <Label htmlFor="location">Location</Label>
-                                <Input
-                                    id="location"
-                                    value={form.location}
-                                    onChange={(event) =>
-                                        update("location", event.target.value)
-                                    }
-                                    placeholder="e.g. Dhaka, Mirpur"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="price">
-                                    Rental price (৳ BDT)
-                                </Label>
-                                <Input
-                                    id="price"
-                                    type="number"
-                                    min="0"
-                                    value={form.price}
-                                    onChange={(event) =>
-                                        update("price", event.target.value)
-                                    }
-                                    placeholder="1200"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="rentalType">Rental type</Label>
-                                <Select
-                                    modal={false}
-                                    items={rentalTypeOptions}
-                                    value={form.rentalType}
-                                    onValueChange={(value) =>
-                                        update("rentalType", value ?? "")
-                                    }
-                                >
-                                    <SelectTrigger
-                                        id="rentalType"
-                                        className={equipmentSelectClass}
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent alignItemWithTrigger={false}>
-                                        <SelectGroup>
-                                            {rentalTypeOptions.map((option) => (
-                                                <SelectItem
-                                                    key={option.value}
-                                                    value={option.value}
-                                                >
-                                                    {option.label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="quantity">
-                                    Available quantity
-                                </Label>
-                                <Input
-                                    id="quantity"
-                                    type="number"
-                                    min="1"
-                                    value={form.quantity}
-                                    onChange={(event) =>
-                                        update("quantity", event.target.value)
-                                    }
-                                />
-                            </div>
+                            <EquipmentTextField
+                                id="location"
+                                label="Location"
+                                value={form.location}
+                                onChange={(value) => update("location", value)}
+                                placeholder="e.g. Dhaka, Mirpur"
+                                wide
+                            />
+                            <EquipmentTextField
+                                id="price"
+                                label="Rental price (৳ BDT)"
+                                type="number"
+                                min="0"
+                                value={form.price}
+                                onChange={(value) => update("price", value)}
+                                placeholder="1200"
+                            />
+                            <EquipmentSelectField
+                                id="rentalType"
+                                label="Rental type"
+                                value={form.rentalType}
+                                options={rentalTypeOptions}
+                                onChange={(value) => update("rentalType", value)}
+                            />
+                            <EquipmentTextField
+                                id="quantity"
+                                label="Available quantity"
+                                type="number"
+                                min="1"
+                                value={form.quantity}
+                                onChange={(value) => update("quantity", value)}
+                            />
                         </CardContent>
                     </Card>
 
                     <Card>
-                        <CardHeader className="border-b pb-4">
-                            <div className="flex items-center gap-3">
-                                <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
-                                    <ImagePlus className="size-4" aria-hidden />
-                                </span>
-                                <div>
-                                    <CardTitle>Details &amp; terms</CardTitle>
-                                    <p className="mt-1 text-sm text-muted-foreground">
-                                        Add brand, model and rental rules.
-                                    </p>
-                                </div>
-                            </div>
-                        </CardHeader>
+                        <FormSectionHeader
+                            icon={ImagePlus}
+                            title="Details & terms"
+                            description="Add brand, model and rental rules."
+                        />
                         <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
-                            <div className="space-y-2">
-                                <Label htmlFor="brand">Brand</Label>
-                                <Input
-                                    id="brand"
-                                    value={form.brand}
-                                    onChange={(event) =>
-                                        update("brand", event.target.value)
-                                    }
-                                    placeholder="e.g. Caterpillar"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="model">Model</Label>
-                                <Input
-                                    id="model"
-                                    value={form.model}
-                                    onChange={(event) =>
-                                        update("model", event.target.value)
-                                    }
-                                    placeholder="e.g. XL 220"
-                                />
-                            </div>
-                            <div className="space-y-2 sm:col-span-2">
-                                <Label htmlFor="terms">
-                                    Rental terms &amp; conditions
-                                </Label>
-                                <Textarea
-                                    id="terms"
-                                    value={form.terms}
-                                    onChange={(event) =>
-                                        update("terms", event.target.value)
-                                    }
-                                    rows={3}
-                                    className={`${equipmentFieldClass} h-auto resize-y`}
-                                />
-                            </div>
+                            <EquipmentTextField
+                                id="brand"
+                                label="Brand"
+                                value={form.brand}
+                                onChange={(value) => update("brand", value)}
+                                placeholder="e.g. Caterpillar"
+                            />
+                            <EquipmentTextField
+                                id="model"
+                                label="Model"
+                                value={form.model}
+                                onChange={(value) => update("model", value)}
+                                placeholder="e.g. XL 220"
+                            />
+                            <EquipmentTextareaField
+                                id="terms"
+                                label="Rental terms & conditions"
+                                value={form.terms}
+                                onChange={(value) => update("terms", value)}
+                                rows={3}
+                                wide
+                            />
                         </CardContent>
                     </Card>
 
