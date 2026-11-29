@@ -1,8 +1,9 @@
+import { allowedEquipmentParams } from "@/lib/equipment-query"
 import { forwardToApi, getSessionActor } from "@/lib/session-actor"
 
 export const dynamic = "force-dynamic"
 
-export async function GET() {
+export async function GET(request: Request) {
     const actor = await getSessionActor()
     if (!actor) {
         return Response.json(
@@ -11,8 +12,11 @@ export async function GET() {
         )
     }
 
-    return forwardToApi(
-        `/my-equipments?ownerEmail=${encodeURIComponent(actor.email)}`,
-        { method: "GET" }
+    // Session wins: ownerEmail is never trusted from the browser.
+    const params = allowedEquipmentParams(
+        new URL(request.url).searchParams
     )
+    params.set("ownerEmail", actor.email)
+
+    return forwardToApi(`/my-equipments?${params}`, { method: "GET" })
 }

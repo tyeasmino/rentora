@@ -1,7 +1,14 @@
 "use client"
 
 import * as React from "react"
-import { CalendarCheck, ClipboardList, Eye, Wallet } from "lucide-react"
+import {
+    AlertCircle,
+    CalendarCheck,
+    ClipboardList,
+    CreditCard,
+    Eye,
+    Wallet,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -19,36 +26,83 @@ import {
     ToneTile,
     type Column,
 } from "./dashboard-ui"
-import { currency, rentals, type Rental } from "@/lib/dashboard-data"
+import { getBookings, startCheckout } from "@/lib/booking-api"
+import { formatBdt } from "@/lib/format-price"
+import type { Booking } from "@/lib/types/booking"
+
+function shortDate(value?: string) {
+    if (!value) return "—"
+    const date = new Date(value)
+    return Number.isNaN(date.getTime())
+        ? "—"
+        : date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
+}
 
 export function RentalsView() {
     const { role } = useDashboard()
+    const isAdmin = role === "admin"
     const [tab, setTab] = React.useState("all")
     const [query, setQuery] = React.useState("")
+    const [rows, setRows] = React.useState<Booking[]>([])
+    const [loading, setLoading] = React.useState(true)
+    const [error, setError] = React.useState<string | null>(null)
+
+    React.useEffect(() => {
+        let active = true
+        getBookings(isAdmin ? "all" : "mine")
+            .then((result) => {
+                if (!active) return
+                setRows(result.items)
+                setError(result.error)
+            })
+            .finally(() => {
+                if (active) setLoading(false)
+            })
+        return () => {
+            active = false
+        }
+    }, [isAdmin])
+
+    React.useEffect(() => {
+        const params = new URLSearchParams(window.location.search)
+        const payment = params.get("payment")
+        if (payment === "success") toast.success("Payment received. Booking confirmed.")
+        if (payment === "cancelled") toast.info("Payment cancelled. You can pay later.")
+    }, [])
 
     const filtered = React.useMemo(() => {
-        return rentals.filter((rental) => {
-            const matchesTab = tab === "all" || rental.booking === tab
-            const haystack = `${rental.id} ${rental.equipment} ${rental.customer} ${rental.owner} ${rental.category}`.toLowerCase()
-            return matchesTab && haystack.includes(query.trim().toLowerCase())
+        const needle = query.trim().toLowerCase()
+        return rows.filter((row) => {
+            const matchesTab = tab === "all" || row.bookingStatus === tab
+            const haystack = `${row.id} ${row.equipmentName} ${row.customerName} ${row.customerEmail} ${row.ownerName} ${row.category}`.toLowerCase()
+            return matchesTab && haystack.includes(needle)
         })
-    }, [query, tab])
+    }, [query, rows, tab])
 
-    const customerColumns: Column<Rental>[] = [
+    async function handlePay(row: Booking) {
+        const result = await startCheckout(row.id)
+        if (result.url) {
+            window.location.assign(result.url)
+            return
+        }
+        toast.error(result.error ?? "Could not start the payment session.")
+    }
+
+    const customerColumns: Column<Booking>[] = [
         {
             key: "equipment",
             header: "Equipment",
             render: (row) => (
                 <div className="flex items-center gap-3">
                     <ToneTile
-                        tone={row.tone}
+                        tone="violet"
                         icon={ClipboardList}
                         className="size-10 shrink-0 rounded-lg"
                     />
                     <div className="min-w-0">
-                        <p className="truncate font-medium">{row.equipment}</p>
+                        <p className="truncate font-medium">{row.equipmentName}</p>
                         <p className="text-xs text-muted-foreground">
-                            {row.category} · {row.id}
+                            {row.category || "Equipment"} · {row.id.slice(0, 8)}
                         </p>
                     </div>
                 </div>
@@ -58,10 +112,10 @@ export function RentalsView() {
             key: "period",
             header: "Rental period",
             render: (row) => (
-                <div>
-                    <p className="whitespace-nowrap text-sm">{row.startDate}</p>
+                <div className="whitespace-nowrap">
+                    <p className="text-sm">{shortDate(row.startDate)}</p>
                     <p className="text-xs text-muted-foreground">
-                        to {row.endDate}
+                        to {shortDate(row.endDate)}
                     </p>
                 </div>
             ),
@@ -71,7 +125,7 @@ export function RentalsView() {
             header: "Booked on",
             render: (row) => (
                 <span className="whitespace-nowrap text-sm text-muted-foreground">
-                    {row.bookedAt}
+                    {shortDate(row.createdAt)}
                 </span>
             ),
         },
@@ -80,44 +134,62 @@ export function RentalsView() {
             header: "Amount",
             render: (row) => (
                 <span className="font-medium tabular-nums">
-                    {currency(row.amount)}
+                    {formatBdt(row.totalAmount)}
                 </span>
             ),
         },
         {
             key: "payment",
             header: "Payment",
-            render: (row) => <StatusBadge value={row.payment} />,
+            render: (row) => <StatusBadge value={row.paymentStatus} />,
         },
         {
             key: "booking",
             header: "Status",
-            render: (row) => <StatusBadge value={row.booking} />,
+            render: (row) => <StatusBadge value={row.bookingStatus} />,
         },
         {
             key: "action",
             header: "",
-            render: () => (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="View rental details"
-                    onClick={() => toast.info("Rental details arrive with the API.")}
-                >
-                    <Eye aria-hidden />
-                </Button>
+            render: (row) => (
+                <div className="flex items-center gap-1">
+                    {row.paymentStatus === "unpaid" ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handlePay(row)}
+                        >
+                            <CreditCard aria-hidden />
+                            Pay now
+                        </Button>
+                    ) : null}
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`View ${row.id}`}
+                        onClick={() =>
+                            toast.info(
+                                `${row.equipmentName} · Owner: ${row.ownerName || "Rentora owner"}`
+                            )
+                        }
+                    >
+                        <Eye aria-hidden />
+                    </Button>
+                </div>
             ),
         },
     ]
 
-    const adminColumns: Column<Rental>[] = [
+    const adminColumns: Column<Booking>[] = [
         {
             key: "id",
             header: "Booking",
             render: (row) => (
                 <div>
-                    <p className="font-medium">{row.id}</p>
-                    <p className="text-xs text-muted-foreground">{row.bookedAt}</p>
+                    <p className="font-medium">{row.id.slice(0, 8)}</p>
+                    <p className="text-xs text-muted-foreground">
+                        {shortDate(row.createdAt)}
+                    </p>
                 </div>
             ),
         },
@@ -126,9 +198,9 @@ export function RentalsView() {
             header: "Customer",
             render: (row) => (
                 <AvatarChip
-                    name={row.customer}
-                    tone={row.tone}
-                    subtitle="Renter"
+                    name={row.customerName || row.customerEmail || "Customer"}
+                    tone="violet"
+                    subtitle={row.customerEmail || "Renter"}
                 />
             ),
         },
@@ -137,7 +209,7 @@ export function RentalsView() {
             header: "Equipment",
             render: (row) => (
                 <div className="min-w-0">
-                    <p className="truncate font-medium">{row.equipment}</p>
+                    <p className="truncate font-medium">{row.equipmentName}</p>
                     <p className="text-xs text-muted-foreground">{row.category}</p>
                 </div>
             ),
@@ -147,7 +219,7 @@ export function RentalsView() {
             header: "Owner",
             render: (row) => (
                 <span className="whitespace-nowrap text-sm text-muted-foreground">
-                    {row.owner}
+                    {row.ownerName || "—"}
                 </span>
             ),
         },
@@ -156,8 +228,8 @@ export function RentalsView() {
             header: "Duration",
             render: (row) => (
                 <div className="whitespace-nowrap text-xs">
-                    <p>{row.startDate}</p>
-                    <p className="text-muted-foreground">to {row.endDate}</p>
+                    <p>{shortDate(row.startDate)}</p>
+                    <p className="text-muted-foreground">to {shortDate(row.endDate)}</p>
                 </div>
             ),
         },
@@ -166,23 +238,53 @@ export function RentalsView() {
             header: "Amount",
             render: (row) => (
                 <span className="font-medium tabular-nums">
-                    {currency(row.amount)}
+                    {formatBdt(row.totalAmount)}
                 </span>
             ),
         },
         {
             key: "payment",
             header: "Payment",
-            render: (row) => <StatusBadge value={row.payment} />,
+            render: (row) => <StatusBadge value={row.paymentStatus} />,
         },
         {
             key: "booking",
             header: "Status",
-            render: (row) => <StatusBadge value={row.booking} />,
+            render: (row) => <StatusBadge value={row.bookingStatus} />,
         },
     ]
 
-    const isAdmin = role === "admin"
+    const paidTotal = rows
+        .filter((row) => row.paymentStatus === "paid")
+        .reduce((sum, row) => sum + (Number(row.totalAmount) || 0), 0)
+    const pendingCount = rows.filter(
+        (row) => row.bookingStatus === "pending"
+    ).length
+    const confirmedCount = rows.filter(
+        (row) => row.bookingStatus === "confirmed"
+    ).length
+    const completedCount = rows.filter(
+        (row) => row.bookingStatus === "completed"
+    ).length
+
+    const tabs = isAdmin
+        ? [
+              { value: "all", label: "All", count: rows.length },
+              { value: "pending", label: "Pending", count: pendingCount },
+              { value: "confirmed", label: "Confirmed", count: confirmedCount },
+              { value: "completed", label: "Completed", count: completedCount },
+          ]
+        : [
+              { value: "all", label: "All", count: rows.length },
+              { value: "confirmed", label: "Active", count: confirmedCount },
+              { value: "completed", label: "Completed", count: completedCount },
+              {
+                  value: "cancelled",
+                  label: "Cancelled",
+                  count: rows.filter((row) => row.bookingStatus === "cancelled")
+                      .length,
+              },
+          ]
 
     return (
         <div className="space-y-6">
@@ -192,7 +294,7 @@ export function RentalsView() {
                 description={
                     isAdmin
                         ? "Monitor every booking, payment and fulfilment status across Rentora."
-                        : "Follow every rental from checkout to completion in one place."
+                        : "Follow every booking from checkout to completion in one place."
                 }
             />
 
@@ -201,126 +303,63 @@ export function RentalsView() {
                     <>
                         <StatCard
                             label="Total bookings"
-                            value="2,406"
-                            change={11}
-                            hint="this year"
+                            value={String(rows.length)}
+                            hint="all time"
                             icon={ClipboardList}
                             tone="violet"
-                            spark={[1200, 1450, 1620, 1850, 2050, 2250, 2406]}
                         />
                         <StatCard
                             label="Platform revenue"
-                            value={currency(48920)}
-                            change={24}
-                            hint="all time"
+                            value={formatBdt(paidTotal)}
+                            hint="paid bookings"
                             icon={Wallet}
                             tone="teal"
-                            spark={[21000, 26000, 31000, 35500, 40200, 45000, 48920]}
                         />
                         <StatCard
                             label="Awaiting action"
-                            value="18"
+                            value={String(pendingCount)}
                             hint="pending bookings"
                             icon={CalendarCheck}
                             tone="amber"
-                            spark={[9, 12, 10, 15, 13, 17, 18]}
                         />
                     </>
                 ) : (
                     <>
                         <StatCard
                             label="Active rentals"
-                            value="3"
-                            hint="2 starting soon"
+                            value={String(confirmedCount)}
+                            hint="confirmed bookings"
                             icon={CalendarCheck}
                             tone="sky"
-                            spark={[1, 2, 2, 3, 2, 4, 3]}
                         />
                         <StatCard
                             label="Completed"
-                            value="8"
-                            change={16}
+                            value={String(completedCount)}
                             hint="all time"
                             icon={ClipboardList}
                             tone="teal"
-                            spark={[3, 4, 4, 5, 6, 7, 8]}
                         />
                         <StatCard
                             label="Total spent"
-                            value={currency(4340)}
-                            change={8}
-                            hint="lifetime value"
+                            value={formatBdt(paidTotal)}
+                            hint="paid bookings"
                             icon={Wallet}
                             tone="violet"
-                            spark={[800, 1200, 1500, 1900, 2600, 3400, 4340]}
                         />
                     </>
                 )}
             </div>
 
+            {error ? (
+                <p className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    <AlertCircle className="size-4 shrink-0" aria-hidden />
+                    {error}
+                </p>
+            ) : null}
+
             <Card className="overflow-hidden">
                 <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <FilterTabs
-                        value={tab}
-                        onChange={setTab}
-                        tabs={
-                            isAdmin
-                                ? [
-                                      { value: "all", label: "All", count: rentals.length },
-                                      {
-                                          value: "pending",
-                                          label: "Pending",
-                                          count: rentals.filter(
-                                              (rental) =>
-                                                  rental.booking === "pending"
-                                          ).length,
-                                      },
-                                      {
-                                          value: "confirmed",
-                                          label: "Confirmed",
-                                          count: rentals.filter(
-                                              (rental) =>
-                                                  rental.booking === "confirmed"
-                                          ).length,
-                                      },
-                                      {
-                                          value: "completed",
-                                          label: "Completed",
-                                          count: rentals.filter(
-                                              (rental) =>
-                                                  rental.booking === "completed"
-                                          ).length,
-                                      },
-                                  ]
-                                : [
-                                      { value: "all", label: "All", count: rentals.length },
-                                      {
-                                          value: "confirmed",
-                                          label: "Active",
-                                          count: rentals.filter(
-                                              (rental) =>
-                                                  rental.booking === "confirmed"
-                                          ).length,
-                                      },
-                                      {
-                                          value: "completed",
-                                          label: "Completed",
-                                          count: rentals.filter(
-                                              (rental) =>
-                                                  rental.booking === "completed"
-                                          ).length,
-                                      },
-                                      {
-                                          value: "cancelled",
-                                          label: "Cancelled",
-                                          count: rentals.filter(
-                                              (rental) =>
-                                                  rental.booking === "cancelled"
-                                          ).length,
-                                      },
-                                  ]
-                        }
-                    />
+                    <FilterTabs value={tab} onChange={setTab} tabs={tabs} />
                     <SearchInput
                         value={query}
                         onChange={setQuery}
@@ -332,14 +371,18 @@ export function RentalsView() {
                         columns={isAdmin ? adminColumns : customerColumns}
                         data={filtered}
                         rowKey={(row) => row.id}
-                        emptyLabel="No rentals match your filters."
+                        emptyLabel={
+                            loading
+                                ? "Loading bookings..."
+                                : "No bookings match your filters."
+                        }
                     />
                 </div>
                 <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
                     <span>
-                        Showing {filtered.length} of {rentals.length} demo rentals
+                        Showing {filtered.length} of {rows.length} bookings
                     </span>
-                    <span>Static data · API coming next</span>
+                    <span>Live from booking API</span>
                 </div>
             </Card>
         </div>

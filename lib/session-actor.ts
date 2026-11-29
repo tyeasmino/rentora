@@ -10,9 +10,23 @@ export async function getSessionActor() {
     if (!user?.email) return null
 
     return {
+        id: user.id,
         email: user.email,
         name: user.name ?? user.email,
         role: String((user as { role?: string }).role ?? "customer"),
+    }
+}
+
+/** Identity headers for the Express API — always derived from the session. */
+export function actorHeaders(actor: {
+    id?: string
+    email: string
+    role: string
+}) {
+    return {
+        "x-user-id": actor.id ?? "",
+        "x-user-email": actor.email,
+        "x-user-role": actor.role,
     }
 }
 

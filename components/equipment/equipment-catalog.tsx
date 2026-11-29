@@ -2,11 +2,10 @@
 
 import * as React from "react"
 import Link from "next/link"
-import type { LucideIcon } from "lucide-react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
     AlertCircle,
     ArrowUpRight,
-    BadgeCheck,
     CheckCircle2,
     ChevronRight,
     MapPin,
@@ -15,7 +14,6 @@ import {
     Search,
     ShieldCheck,
     SlidersHorizontal,
-    Sparkles,
     X,
 } from "lucide-react"
 
@@ -29,9 +27,26 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
+import {
+    Sheet,
+    SheetClose,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from "@/components/ui/sheet"
 import { authClient } from "@/lib/auth-client"
 import type { EquipmentListing } from "@/lib/equipment-api"
+import {
+    allowedEquipmentParams,
+    equipmentParamsFromFilters,
+    type EquipmentFilters,
+} from "@/lib/equipment-query"
+import { equipmentCategories } from "@/lib/equipment-form"
 import { formatBdt } from "@/lib/format-price"
+import { cn } from "@/lib/utils"
 
 const fallbackImage = "/images/hero-equipment.jpg"
 
@@ -53,25 +68,132 @@ const rentalSelectItems = [
     ...Object.entries(rentalLabels).map(([value, label]) => ({ value, label })),
 ]
 
-function CatalogStat({
-    icon: Icon,
-    label,
-    value,
+const categoryFilterItems = [
+    { value: "all", label: "All categories" },
+    ...equipmentCategories.map((value) => ({ value, label: value })),
+]
+
+function FilterPanel({
+    query,
+    category,
+    rentalType,
+    hasFilters,
+    onQueryChange,
+    onCategoryChange,
+    onRentalTypeChange,
+    onClear,
 }: {
-    icon: LucideIcon
-    label: string
-    value: string
+    query: string
+    category: string
+    rentalType: string
+    hasFilters: boolean
+    onQueryChange: (value: string) => void
+    onCategoryChange: (value: string) => void
+    onRentalTypeChange: (value: string) => void
+    onClear: () => void
 }) {
     return (
-        <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                <Icon className="size-4" aria-hidden />
-            </span>
-            <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {label}
+        <div className="space-y-7">
+            <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold">Refine results</p>
+                {hasFilters ? (
+                    <Button
+                        variant="ghost"
+                        size="xs"
+                        onClick={onClear}
+                        className="text-muted-foreground"
+                    >
+                        <RotateCcw aria-hidden />
+                        Reset
+                    </Button>
+                ) : null}
+            </div>
+
+            <div className="space-y-2">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                    Search
                 </p>
-                <p className="truncate text-sm font-semibold tabular-nums">{value}</p>
+                <div className="relative">
+                    <Search
+                        className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden
+                    />
+                    <Input
+                        id="catalog-search"
+                        value={query}
+                        onChange={(event) => onQueryChange(event.target.value)}
+                        placeholder="Name, brand or location"
+                        aria-label="Search equipment"
+                        className="h-10 bg-background pl-9"
+                    />
+                </div>
+            </div>
+
+            <div className="space-y-2">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                    Category
+                </p>
+                <div className="space-y-1">
+                    {categoryFilterItems.map((option) => {
+                        const active = category === option.value
+                        return (
+                            <button
+                                key={option.value}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => onCategoryChange(option.value)}
+                                className={cn(
+                                    "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                                    active
+                                        ? "bg-primary/10 font-medium text-primary ring-1 ring-primary/15"
+                                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                )}
+                            >
+                                <span className="truncate">{option.label}</span>
+                                {active ? (
+                                    <CheckCircle2 className="size-4 shrink-0" aria-hidden />
+                                ) : null}
+                            </button>
+                        )
+                    })}
+                </div>
+            </div>
+
+            <div className="space-y-2">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                    Rental type
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                    {rentalSelectItems.map((option) => {
+                        const active = rentalType === option.value
+                        return (
+                            <button
+                                key={option.value}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => onRentalTypeChange(option.value)}
+                                className={cn(
+                                    "rounded-lg border px-2 py-2 text-xs font-medium transition-colors",
+                                    active
+                                        ? "border-primary/30 bg-primary/10 text-primary"
+                                        : "bg-background text-muted-foreground hover:border-primary/20 hover:text-foreground"
+                                )}
+                            >
+                                {option.label}
+                            </button>
+                        )
+                    })}
+                </div>
+            </div>
+
+            <div className="rounded-xl border bg-muted/40 p-3">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                    <ShieldCheck className="size-4 text-primary" aria-hidden />
+                    Approved listings only
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    Every item is reviewed by an admin before it appears here.
+                </p>
             </div>
         </div>
     )
@@ -99,67 +221,62 @@ export function FilterChip({
 export function EquipmentCatalog({
     items,
     error,
+    filters,
 }: {
     items: EquipmentListing[]
     error: string | null
+    filters: EquipmentFilters
 }) {
-    const [query, setQuery] = React.useState("")
-    const [category, setCategory] = React.useState("all")
-    const [rentalType, setRentalType] = React.useState("all")
-    const [sort, setSort] = React.useState("newest")
+    const router = useRouter()
+    const pathname = usePathname()
+    const searchParams = useSearchParams()
+    const currentQuery = searchParams.toString()
+
+    const [query, setQuery] = React.useState(filters.q)
+    const [category, setCategory] = React.useState(filters.category)
+    const [rentalType, setRentalType] = React.useState(filters.rentalType)
+    const [sort, setSort] = React.useState(filters.sort)
+    const [filtersOpen, setFiltersOpen] = React.useState(false)
     const { data: session } = authClient.useSession()
 
     const role = (session?.user as { role?: string } | null | undefined)?.role
-    const rentHref = !session?.user
-        ? "/login"
-        : role === "customer"
-          ? "/dashboard/rent"
-          : "/dashboard"
 
-    const categories = React.useMemo(
-        () =>
-            Array.from(
-                new Set(items.map((item) => item.category).filter(Boolean))
-            ).sort(),
-        [items]
-    )
+    const canBook = role === "customer"
 
-    const categorySelectItems = React.useMemo(
-        () => [
-            { value: "all", label: "All categories" },
-            ...categories.map((value) => ({ value, label: value })),
-        ],
-        [categories]
-    )
+    // Guests return to the exact rent page after login. Other roles only
+    // see the listing details.
+    function rentHrefFor(item: EquipmentListing) {
+        const detailPath = `/equipment/${encodeURIComponent(item.id)}`
+        const rentPath = `${detailPath}/rent`
+        if (!session?.user) {
+            return `/login?next=${encodeURIComponent(rentPath)}`
+        }
+        return canBook ? rentPath : detailPath
+    }
 
-    const filtered = React.useMemo(() => {
-        const needle = query.trim().toLowerCase()
-        const result = items.filter((item) => {
-            const matchesQuery =
-                !needle ||
-                `${item.name} ${item.description} ${item.category} ${item.location} ${item.brand} ${item.model}`
-                    .toLowerCase()
-                    .includes(needle)
-            const matchesCategory = category === "all" || item.category === category
-            const matchesRental =
-                rentalType === "all" || item.rentalType === rentalType
-
-            return matchesQuery && matchesCategory && matchesRental
+    // URL is the source of truth. Server re-fetches from the API with these params.
+    React.useEffect(() => {
+        const next = equipmentParamsFromFilters({
+            q: query,
+            category,
+            rentalType,
+            status: "all",
+            sort,
         })
+        const current = allowedEquipmentParams(
+            new URLSearchParams(currentQuery)
+        ).toString()
+        if (next.toString() === current) return
 
-        return [...result].sort((a, b) => {
-            const priceA = Number(a.price) || 0
-            const priceB = Number(b.price) || 0
-            const nameA = String(a.name ?? "").toLowerCase()
-            const nameB = String(b.name ?? "").toLowerCase()
+        const timer = window.setTimeout(() => {
+            const suffix = next.toString()
+            router.replace(suffix ? `${pathname}?${suffix}` : pathname, {
+                scroll: false,
+            })
+        }, 250)
 
-            if (sort === "price-low") return priceA - priceB
-            if (sort === "price-high") return priceB - priceA
-            if (sort === "name") return nameA.localeCompare(nameB)
-
-            return String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))
-        })
-    }, [items, query, category, rentalType, sort])
+        return () => window.clearTimeout(timer)
+    }, [query, category, rentalType, sort, pathname, router, currentQuery])
 
     const hasFilters =
         query.trim() !== "" || category !== "all" || rentalType !== "all"
@@ -170,232 +287,204 @@ export function EquipmentCatalog({
         setRentalType("all")
     }
 
-    const availableUnits = items.reduce(
-        (total, item) => total + (Number(item.quantity) || 0),
-        0
-    )
-    const cityCount = new Set(items.map((item) => item.location).filter(Boolean))
-        .size
-    const cheapest = items.length
-        ? Math.min(...items.map((item) => Number(item.price) || 0))
-        : 0
+    const emptyMessage = error
+        ? "We couldn't reach the equipment service. Please try again shortly."
+        : hasFilters
+          ? "Try a different search or clear your filters."
+          : "Listings will appear here once owners publish equipment."
 
     return (
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-            {error ? (
-                <div className="mb-8 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-                    <AlertCircle className="size-4" aria-hidden />
-                    <span className="flex-1">{error}</span>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => window.location.reload()}
-                    >
-                        <RotateCcw aria-hidden />
-                        Try again
-                    </Button>
-                </div>
-            ) : null}
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <CatalogStat
-                    icon={Sparkles}
-                    label="Total listings"
-                    value={`${items.length} equipment`}
-                />
-                <CatalogStat
-                    icon={BadgeCheck}
-                    label="Ready to rent"
-                    value={`${availableUnits} units available`}
-                />
-                <CatalogStat
-                    icon={MapPin}
-                    label="Locations"
-                    value={`${cityCount} cities covered`}
-                />
-                <CatalogStat
-                    icon={ShieldCheck}
-                    label="Starting from"
-                    value={formatBdt(cheapest)}
-                />
-            </div>
-
-            <div className="mt-10 rounded-2xl border bg-muted/30 p-3 sm:p-4">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="relative w-full lg:max-w-xs">
-                        <Search
-                            className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden
-                        />
-                        <Input
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Search name, brand or location..."
-                            aria-label="Search equipment"
-                            className="h-10 bg-background pl-9"
+        <div
+            id="equipment-listings"
+            className="mx-auto max-w-7xl scroll-mt-24 px-4 pt-12 pb-20 sm:px-6 lg:px-8 lg:pt-14"
+        >
+            <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
+                <aside className="hidden lg:block">
+                    <div className="sticky top-24 rounded-2xl border bg-card p-5 shadow-xs">
+                        <FilterPanel
+                            query={query}
+                            category={category}
+                            rentalType={rentalType}
+                            hasFilters={hasFilters}
+                            onQueryChange={setQuery}
+                            onCategoryChange={setCategory}
+                            onRentalTypeChange={setRentalType}
+                            onClear={clearFilters}
                         />
                     </div>
+                </aside>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground sm:inline-flex">
-                            <SlidersHorizontal className="size-3.5" aria-hidden />
-                            Filters
-                        </span>
-
-                        <Select
-                            value={category}
-                            onValueChange={(value) => setCategory(value ?? "all")}
-                            items={categorySelectItems}
-                            modal={false}
-                        >
-                            <SelectTrigger
-                                className="h-10 w-full min-w-44 bg-background sm:w-auto"
-                                aria-label="Filter by category"
-                            >
-                                <SelectValue placeholder="All categories" />
-                            </SelectTrigger>
-                            <SelectContent
-                                alignItemWithTrigger={false}
-                                className="w-60"
-                            >
-                                <SelectGroup>
-                                    <SelectItem value="all">All categories</SelectItem>
-                                    {categories.map((value) => (
-                                        <SelectItem key={value} value={value}>
-                                            {value}
-                                        </SelectItem>
-                                    ))}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-
-                        <Select
-                            value={rentalType}
-                            onValueChange={(value) => setRentalType(value ?? "all")}
-                            items={rentalSelectItems}
-                            modal={false}
-                        >
-                            <SelectTrigger
-                                className="h-10 w-full min-w-36 bg-background sm:w-auto"
-                                aria-label="Filter by rental type"
-                            >
-                                <SelectValue placeholder="All rentals" />
-                            </SelectTrigger>
-                            <SelectContent
-                                alignItemWithTrigger={false}
-                                className="w-44"
-                            >
-                                <SelectGroup>
-                                    <SelectItem value="all">All rentals</SelectItem>
-                                    {Object.entries(rentalLabels).map(([value, label]) => (
-                                        <SelectItem key={value} value={value}>
-                                            {label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-
-                    </div>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-                    <p className="text-xs text-muted-foreground">
-                        Showing <span className="font-semibold text-foreground">{filtered.length}</span>{" "}
-                        of {items.length} listings
-                    </p>
-                    <div className="flex items-center gap-2">
-                        {hasFilters ? (
+                <div className="min-w-0">
+                    {error ? (
+                        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                            <AlertCircle className="size-4" aria-hidden />
+                            <span className="flex-1">{error}</span>
                             <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
+                                onClick={() => window.location.reload()}
+                            >
+                                <RotateCcw aria-hidden />
+                                Try again
+                            </Button>
+                        </div>
+                    ) : null}
+
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                        <div>
+                            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                                Available equipment
+                            </h2>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Showing{" "}
+                                <span className="font-semibold text-foreground tabular-nums">
+                                    {items.length}
+                                </span>{" "}
+                                verified {items.length === 1 ? "listing" : "listings"}
+                            </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+                                <SheetTrigger
+                                    render={
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-9 lg:hidden"
+                                        />
+                                    }
+                                >
+                                    <SlidersHorizontal aria-hidden />
+                                    Filters
+                                    {hasFilters ? (
+                                        <span className="ml-0.5 rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold text-primary-foreground">
+                                            !
+                                        </span>
+                                    ) : null}
+                                </SheetTrigger>
+                                <SheetContent
+                                    side="left"
+                                    className="w-[min(22rem,92vw)] gap-0 p-0"
+                                >
+                                    <SheetHeader className="border-b p-5">
+                                        <SheetTitle>Filter equipment</SheetTitle>
+                                        <SheetDescription>
+                                            Narrow down the catalog.
+                                        </SheetDescription>
+                                    </SheetHeader>
+                                    <div className="flex-1 overflow-y-auto p-5">
+                                        <FilterPanel
+                                            query={query}
+                                            category={category}
+                                            rentalType={rentalType}
+                                            hasFilters={hasFilters}
+                                            onQueryChange={setQuery}
+                                            onCategoryChange={setCategory}
+                                            onRentalTypeChange={setRentalType}
+                                            onClear={clearFilters}
+                                        />
+                                    </div>
+                                    <SheetFooter className="border-t">
+                                        <SheetClose
+                                            render={<Button className="w-full" />}
+                                        >
+                                            Show {items.length}{" "}
+                                            {items.length === 1 ? "listing" : "listings"}
+                                        </SheetClose>
+                                    </SheetFooter>
+                                </SheetContent>
+                            </Sheet>
+
+                            <Select
+                                value={sort}
+                                onValueChange={(value) => setSort(value ?? "newest")}
+                                items={sortOptions}
+                                modal={false}
+                            >
+                                <SelectTrigger
+                                    className="h-9 w-44 bg-background"
+                                    aria-label="Sort equipment"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent
+                                    alignItemWithTrigger={false}
+                                    className="w-56"
+                                >
+                                    <SelectGroup>
+                                        {sortOptions.map((option) => (
+                                            <SelectItem
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+
+                    {hasFilters ? (
+                        <div className="mt-5 flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-medium text-muted-foreground">
+                                Active filters:
+                            </span>
+                            {query.trim() ? (
+                                <FilterChip
+                                    label={`Search: ${query.trim()}`}
+                                    onRemove={() => setQuery("")}
+                                />
+                            ) : null}
+                            {category !== "all" ? (
+                                <FilterChip
+                                    label={category}
+                                    onRemove={() => setCategory("all")}
+                                />
+                            ) : null}
+                            {rentalType !== "all" ? (
+                                <FilterChip
+                                    label={rentalLabels[rentalType] ?? rentalType}
+                                    onRemove={() => setRentalType("all")}
+                                />
+                            ) : null}
+                            <Button
+                                variant="link"
+                                size="xs"
                                 onClick={clearFilters}
                                 className="text-muted-foreground"
+                            >
+                                Clear all
+                            </Button>
+                        </div>
+                    ) : null}
+
+                {items.length === 0 ? (
+                    <div className="mt-6 rounded-3xl border border-dashed bg-muted/20 py-16 text-center">
+                        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/10">
+                            <Search className="size-6" aria-hidden />
+                        </span>
+                        <p className="mt-4 text-base font-semibold">No equipment found</p>
+                        <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+                            {emptyMessage}
+                        </p>
+                        {hasFilters ? (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={clearFilters}
+                                className="mt-5"
                             >
                                 <RotateCcw aria-hidden />
                                 Clear filters
                             </Button>
                         ) : null}
-                        <Select
-                            value={sort}
-                            onValueChange={(value) => setSort(value ?? "newest")}
-                            items={sortOptions}
-                            modal={false}
-                        >
-                            <SelectTrigger
-                                className="h-9 w-44 bg-background"
-                                aria-label="Sort equipment"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent
-                                alignItemWithTrigger={false}
-                                className="w-56"
-                            >
-                                <SelectGroup>
-                                    {sortOptions.map((option) => (
-                                        <SelectItem key={option.value} value={option.value}>
-                                            {option.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
                     </div>
-                </div>
-            </div>
-
-            {hasFilters ? (
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-muted-foreground">
-                        Active filters:
-                    </span>
-                    {query.trim() ? (
-                        <FilterChip
-                            label={`Search: ${query.trim()}`}
-                            onRemove={() => setQuery("")}
-                        />
-                    ) : null}
-                    {category !== "all" ? (
-                        <FilterChip
-                            label={category}
-                            onRemove={() => setCategory("all")}
-                        />
-                    ) : null}
-                    {rentalType !== "all" ? (
-                        <FilterChip
-                            label={rentalLabels[rentalType] ?? rentalType}
-                            onRemove={() => setRentalType("all")}
-                        />
-                    ) : null}
-                </div>
-            ) : null}
-
-            {filtered.length === 0 ? (
-                <div className="mt-10 rounded-2xl border border-dashed py-16 text-center">
-                    <span className="mx-auto grid size-12 place-items-center rounded-xl bg-muted text-muted-foreground">
-                        <Search className="size-5" aria-hidden />
-                    </span>
-                    <p className="mt-4 text-base font-semibold">No equipment found</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        {items.length === 0
-                            ? "Listings will appear here once the equipment service is available."
-                            : "Try a different search or clear your filters."}
-                    </p>
-                    {hasFilters ? (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={clearFilters}
-                            className="mt-5"
-                        >
-                            Clear filters
-                        </Button>
-                    ) : null}
-                </div>
-            ) : (
-                <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                    {filtered.map((item) => {
+                ) : (
+                    <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                    {items.map((item) => {
                         const condition = (item.condition ?? "").toLowerCase()
                         const initials = String(item.brand || item.name || "RE")
                             .slice(0, 2)
@@ -496,13 +585,15 @@ export function EquipmentCatalog({
                                                     </p>
                                                 </div>
                                                 <Link
-                                                    href={rentHref}
+                                                    href={rentHrefFor(item)}
                                                     className={buttonVariants({
                                                         size: "sm",
                                                         className: "h-9 shrink-0 px-3 shadow-sm",
                                                     })}
                                                 >
-                                                    Rent now
+                                                    {canBook || !session?.user
+                                                        ? "Rent now"
+                                                        : "View details"}
                                                     <ArrowUpRight aria-hidden />
                                                 </Link>
                                             </div>
@@ -520,8 +611,10 @@ export function EquipmentCatalog({
                             </article>
                         )
                     })}
+                    </div>
+                )}
                 </div>
-            )}
+            </div>
         </div>
     )
 }

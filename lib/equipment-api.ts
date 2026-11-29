@@ -1,3 +1,4 @@
+import { allowedEquipmentParams } from "@/lib/equipment-query"
 import type { EquipmentListing } from "@/lib/types/equipment"
 
 // Re-exported so existing imports from this module keep working.
@@ -5,14 +6,19 @@ export type { EquipmentListing }
 
 type RawEquipment = Omit<EquipmentListing, "id"> & { _id?: unknown }
 
-export async function getEquipmentListings(): Promise<{
+/** Public GET: query params are forwarded to the API; approved is enforced there. */
+export async function getEquipmentListings(
+    searchParams?: URLSearchParams
+): Promise<{
     items: EquipmentListing[]
     error: string | null
 }> {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+    const query = allowedEquipmentParams(searchParams ?? new URLSearchParams())
+    const suffix = query.toString() ? `?${query}` : ""
 
     try {
-        const response = await fetch(`${apiUrl}/equipments`, {
+        const response = await fetch(`${apiUrl}/equipments${suffix}`, {
             cache: "no-store",
         })
         if (!response.ok) {
@@ -27,13 +33,8 @@ export async function getEquipmentListings(): Promise<{
             return { items: [], error: "Unexpected equipment response." }
         }
 
-        // Public catalog only shows admin-approved listings.
-        const approved = (data as RawEquipment[]).filter(
-            (item) => String(item.status ?? "").toLowerCase() === "approved"
-        )
-
         return {
-            items: approved.map((item) => ({
+            items: (data as RawEquipment[]).map((item) => ({
                 ...item,
                 id: String(item._id ?? ""),
             })),

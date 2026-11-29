@@ -12,6 +12,7 @@ import {
     X,
 } from "lucide-react"
 import Link from "next/link"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
 
@@ -24,6 +25,11 @@ import {
     type Equipment,
 } from "@/lib/dashboard-data"
 import { deleteEquipment } from "@/lib/actions/equipments"
+import {
+    allowedEquipmentParams,
+    equipmentParamsFromFilters,
+    type EquipmentFilters,
+} from "@/lib/equipment-query"
 import { getMyEquipments } from "@/lib/my-equipments-api"
 
 import { DeleteEquipmentDialog } from "./delete-equipment-dialog"
@@ -40,11 +46,23 @@ import {
     type Column,
 } from "./dashboard-ui"
 
-export function EquipmentView() {
+export function EquipmentView({
+    initialFilters,
+}: {
+    initialFilters?: EquipmentFilters
+}) {
     const { role, email } = useDashboard()
     const isAdmin = role === "admin"
-    const [tab, setTab] = React.useState("all")
-    const [query, setQuery] = React.useState("")
+    const router = useRouter()
+    const pathname = usePathname()
+    const searchParams = useSearchParams()
+    const currentQuery = searchParams.toString()
+
+    const urlStatus = searchParams.get("status") ?? "all"
+    const urlQuery = searchParams.get("q") ?? ""
+
+    const [tab, setTab] = React.useState(initialFilters?.status ?? urlStatus)
+    const [query, setQuery] = React.useState(initialFilters?.q ?? urlQuery)
     const [items, setItems] = React.useState<Equipment[]>(
         isAdmin ? seedEquipment : []
     )
@@ -53,12 +71,48 @@ export function EquipmentView() {
     const [reloadKey, setReloadKey] = React.useState(0)
     const [deleting, setDeleting] = React.useState<Equipment | null>(null)
 
+    // URL is the source of truth; it is debounced so typing stays smooth.
+    React.useEffect(() => {
+        const next = equipmentParamsFromFilters({
+            q: query,
+            category: "all",
+            rentalType: "all",
+            status: tab,
+            sort: "newest",
+        })
+        const current = allowedEquipmentParams(
+            new URLSearchParams(currentQuery)
+        ).toString()
+        if (next.toString() === current) return
+
+        const timer = window.setTimeout(() => {
+            const suffix = next.toString()
+            router.replace(suffix ? `${pathname}?${suffix}` : pathname, {
+                scroll: false,
+            })
+        }, 250)
+
+        return () => window.clearTimeout(timer)
+    }, [tab, query, pathname, router, currentQuery])
+
+    const apiParams = React.useMemo(
+        () =>
+            equipmentParamsFromFilters({
+                q: urlQuery,
+                category: "all",
+                rentalType: "all",
+                status: urlStatus,
+                sort: "newest",
+            }),
+        [urlQuery, urlStatus]
+    )
+
     React.useEffect(() => {
         if (isAdmin) return
 
         const controller = new AbortController()
 
-        getMyEquipments(controller.signal)
+        getMyEquipments(controller.signal, apiParams)
             .then((rows) => setItems(rows))
             .catch((caught: Error) => {
                 if (controller.signal.aborted) return
@@ -70,7 +124,7 @@ export function EquipmentView() {
             })
 
         return () => controller.abort()
-    }, [isAdmin, reloadKey])
+    }, [isAdmin, reloadKey, apiParams])
 
     function retry() {
         setError(null)

@@ -1,3 +1,4 @@
+import { allowedEquipmentParams } from "@/lib/equipment-query"
 import type {
     Equipment,
     EquipmentStatus,
@@ -52,8 +53,15 @@ export function toEquipment(row: MyEquipmentRow): Equipment {
     }
 }
 
-export async function getMyEquipments(signal?: AbortSignal) {
-    const response = await fetch("/api/my-equipments", {
+/** Private GET: only the logged-in owner's rows. Filters go to the API. */
+export async function getMyEquipments(
+    signal?: AbortSignal,
+    searchParams?: URLSearchParams
+) {
+    const query = allowedEquipmentParams(searchParams ?? new URLSearchParams())
+    const suffix = query.toString() ? `?${query}` : ""
+
+    const response = await fetch(`/api/my-equipments${suffix}`, {
         cache: "no-store",
         signal,
     })

@@ -1,4 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google"
+import { cookies } from "next/headers"
 
 import "./globals.css"
 import { SiteFooter } from "@/components/layout/site-footer"
@@ -15,19 +16,29 @@ const fontMono = Geist_Mono({
     variable: "--font-mono",
 })
 
-export default function RootLayout({
+export default async function RootLayout({
     children,
 }: Readonly<{
     children: React.ReactNode
 }>) {
+    const storedTheme = (await cookies()).get("theme")?.value
+    const initialTheme =
+        storedTheme === "light" || storedTheme === "dark" ? storedTheme : "system"
+
     return (
         <html
             lang="en"
             suppressHydrationWarning
-            className={cn("antialiased", fontMono.variable, "font-sans", geist.variable)}
+            className={cn(
+                "antialiased",
+                fontMono.variable,
+                "font-sans",
+                geist.variable,
+                initialTheme === "dark" && "dark"
+            )}
         >
             <body suppressHydrationWarning>
-                <ThemeProvider>
+                <ThemeProvider initialTheme={initialTheme}>
                     <TooltipProvider>
                         <a
                             href="#main"

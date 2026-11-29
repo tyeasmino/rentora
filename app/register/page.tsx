@@ -15,9 +15,16 @@ export const metadata: Metadata = {
 export default async function RegisterPage({
     searchParams,
 }: {
-    searchParams: Promise<{ next?: string | string[] }>
+    searchParams: Promise<{
+        next?: string | string[]
+        redirectTo?: string | string[]
+        redirect_to?: string | string[]
+    }>
 }) {
-    const next = safeNextPath((await searchParams).next)
+    const params = await searchParams
+    const next = safeNextPath(
+        params.next ?? params.redirectTo ?? params.redirect_to
+    )
     if (await getSessionActor()) redirect(next)
 
     return (

@@ -1,4 +1,22 @@
+import { allowedEquipmentParams } from "@/lib/equipment-query"
 import { forwardToApi, getSessionActor } from "@/lib/session-actor"
+
+export async function GET(request: Request) {
+    const query = allowedEquipmentParams(
+        new URL(request.url).searchParams
+    ).toString()
+    const response = await forwardToApi(`/equipments${query ? `?${query}` : ""}`, {})
+    if (!response.ok) return response
+
+    const data: unknown = await response.json()
+    const items = Array.isArray(data)
+        ? data.map((item: Record<string, unknown>) => ({
+              ...item,
+              id: String(item._id ?? item.id ?? ""),
+          }))
+        : []
+    return Response.json({ items })
+}
 
 export async function POST(request: Request) {
     const actor = await getSessionActor()
