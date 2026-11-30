@@ -32,6 +32,7 @@ import {
 } from "@/lib/dashboard"
 
 import { DashboardProvider } from "./dashboard-context"
+import { ProPlanCard } from "./pro-plan-card"
 
 function ShellSkeleton() {
     return (
@@ -186,6 +187,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     </SidebarContent>
 
                     <SidebarFooter className="gap-3 p-3">
+                        <ProPlanCard />
                         <div className="rounded-xl border bg-linear-to-br from-primary/10 to-transparent p-3">
                             <p className="text-xs font-semibold">Need a hand?</p>
                             <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">

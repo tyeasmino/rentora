@@ -13,12 +13,9 @@ import {
     Package,
     ShieldCheck,
 } from "lucide-react"
-import { toast } from "sonner"
-
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
-import { createBooking } from "@/lib/booking-api"
 import { formatBdt } from "@/lib/format-price"
 import type { EquipmentListing } from "@/lib/types/equipment"
 
@@ -73,18 +70,7 @@ export function TakeRentView() {
         }
 
         setPending(true)
-        const result = await createBooking(selected.id)
-        setPending(false)
-
-        if ("error" in result) {
-            setError(result.error)
-            toast.error(result.error)
-            return
-        }
-
-        toast.success("Booking created. Complete payment to confirm it.")
-        router.push(`/dashboard/rentals?booking=${result.id}`)
-        router.refresh()
+        router.push(`/equipment/${selected.id}/rent`)
     }
 
     return (
@@ -92,7 +78,7 @@ export function TakeRentView() {
             <PageHeader
                 eyebrow="Customer workspace"
                 title="Take a rental"
-                description="Choose approved equipment and create a booking. Payment confirms the request."
+                description="Choose approved equipment, then add your rental dates and pay securely."
             >
                 <StatusBadge value="pending" />
             </PageHeader>
@@ -176,7 +162,7 @@ export function TakeRentView() {
                             Cancel
                         </Button>
                         <Button type="submit" disabled={pending} className="min-w-48">
-                            {pending ? "Creating booking..." : "Create booking"}
+                            {pending ? "Opening booking..." : "Continue to booking"}
                             {!pending ? <ArrowRight aria-hidden /> : null}
                         </Button>
                     </div>
@@ -217,11 +203,11 @@ export function TakeRentView() {
                             </p>
                             <p className="flex gap-2 text-muted-foreground">
                                 <span className="font-semibold text-foreground">01</span>
-                                Create the booking from approved equipment.
+                                Open the booking page and choose your rental dates.
                             </p>
                             <p className="flex gap-2 text-muted-foreground">
                                 <span className="font-semibold text-foreground">02</span>
-                                Complete the secure payment to confirm it.
+                                Pay securely with Stripe to confirm the booking.
                             </p>
                             <p className="flex gap-2 text-muted-foreground">
                                 <span className="font-semibold text-foreground">03</span>

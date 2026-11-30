@@ -69,6 +69,30 @@ export async function updateBookingStatus(
     }
 }
 
+export async function startBookingCheckout(
+    input: BookingInput
+): Promise<{ url?: string; error?: string }> {
+    try {
+        const response = await fetch("/api/bookings/checkout", {
+            method: "POST",
+            headers: JSON_HEADERS,
+            body: JSON.stringify(input),
+        })
+        const data = (await response.json().catch(() => ({}))) as {
+            url?: string
+            error?: string
+        }
+        if (!response.ok) {
+            return {
+                error: data.error ?? "Could not start the payment session.",
+            }
+        }
+        return { url: data.url }
+    } catch {
+        return { error: "Could not reach the payment service." }
+    }
+}
+
 export async function startCheckout(
     bookingId: string
 ): Promise<{ url?: string; error?: string }> {

@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import {
     AlertCircle,
     ArrowLeft,
@@ -40,7 +39,7 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
-import { createBooking } from "@/lib/booking-api"
+import { startBookingCheckout } from "@/lib/booking-api"
 import { formatBdt } from "@/lib/format-price"
 import type { EquipmentListing } from "@/lib/types/equipment"
 import { cn } from "@/lib/utils"
@@ -90,7 +89,6 @@ export function RentPageView({
     actor: { name: string; email: string }
     today: string
 }) {
-    const router = useRouter()
     const available = Math.max(0, Number(item.quantity) || 0)
     const maxQuantity = Math.max(1, available)
     const soldOut = available < 1
@@ -148,7 +146,7 @@ export function RentPageView({
         }
 
         setPending(true)
-        const result = await createBooking({
+        const result = await startBookingCheckout({
             equipmentId: item.id,
             startDate,
             endDate,
@@ -157,17 +155,18 @@ export function RentPageView({
             deliveryAddress: deliveryAddress.trim(),
             notes: notes.trim(),
         })
-        setPending(false)
 
-        if ("error" in result) {
-            setError(result.error)
-            toast.error(result.error)
+        if (result.error || !result.url) {
+            const message =
+                result.error ?? "Could not start the payment session."
+            setError(message)
+            toast.error(message)
+            setPending(false)
             return
         }
 
-        toast.success("Booking created. Complete payment to confirm it.")
-        router.push(`/dashboard/rentals?booking=${result.id}`)
-        router.refresh()
+        toast.success("Redirecting to secure Stripe checkout…")
+        window.location.assign(result.url)
     }
 
     return (
@@ -574,10 +573,10 @@ export function RentPageView({
                                 className="mt-5 h-11 w-full shadow-sm"
                             >
                                 {pending
-                                    ? "Creating booking..."
+                                    ? "Opening Stripe..."
                                     : soldOut
                                       ? "Currently unavailable"
-                                      : "Create booking"}
+                                      : "Continue to payment"}
                                 {!pending && !soldOut ? (
                                     <ArrowRight aria-hidden />
                                 ) : null}
