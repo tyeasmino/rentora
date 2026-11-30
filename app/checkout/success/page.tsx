@@ -1,15 +1,19 @@
-import { redirect } from "next/navigation"
+import type { Metadata } from "next"
 
-/** The Stripe quickstart points to /success; keep the old path working. */
-export default async function LegacyCheckoutSuccessPage({
+import { CheckoutSuccess } from "@/components/checkout/checkout-success"
+
+export const dynamic = "force-dynamic"
+
+export const metadata: Metadata = {
+    title: "Checkout complete | Rentora",
+    description: "Your Stripe Checkout confirmation.",
+}
+
+export default async function CheckoutSuccessPage({
     searchParams,
 }: {
     searchParams: Promise<{ session_id?: string }>
 }) {
     const { session_id } = await searchParams
-    redirect(
-        session_id
-            ? `/success?session_id=${encodeURIComponent(session_id)}`
-            : "/success"
-    )
+    return <CheckoutSuccess sessionId={session_id} />
 }
