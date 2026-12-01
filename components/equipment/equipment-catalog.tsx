@@ -8,6 +8,7 @@ import {
     ArrowUpRight,
     CheckCircle2,
     ChevronRight,
+    Heart,
     MapPin,
     Package,
     RotateCcw,
@@ -46,6 +47,7 @@ import {
 } from "@/lib/equipment-query"
 import { equipmentCategories } from "@/lib/equipment-form"
 import { formatBdt } from "@/lib/format-price"
+import { useFavoriteIds } from "@/lib/use-favorites"
 import { cn } from "@/lib/utils"
 
 const fallbackImage = "/images/hero-equipment.jpg"
@@ -73,23 +75,32 @@ const categoryFilterItems = [
     ...equipmentCategories.map((value) => ({ value, label: value })),
 ]
 
+const availabilityItems = [
+    { value: "all", label: "Any availability" },
+    { value: "available", label: "Available now" },
+]
+
 function FilterPanel({
     query,
     category,
     rentalType,
+    availability,
     hasFilters,
     onQueryChange,
     onCategoryChange,
     onRentalTypeChange,
+    onAvailabilityChange,
     onClear,
 }: {
     query: string
     category: string
     rentalType: string
+    availability: string
     hasFilters: boolean
     onQueryChange: (value: string) => void
     onCategoryChange: (value: string) => void
     onRentalTypeChange: (value: string) => void
+    onAvailabilityChange: (value: string) => void
     onClear: () => void
 }) {
     return (
@@ -186,6 +197,33 @@ function FilterPanel({
                 </div>
             </div>
 
+            <div className="space-y-2">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                    Availability
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                    {availabilityItems.map((option) => {
+                        const active = availability === option.value
+                        return (
+                            <button
+                                key={option.value}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => onAvailabilityChange(option.value)}
+                                className={cn(
+                                    "rounded-lg border px-2 py-2 text-xs font-medium transition-colors",
+                                    active
+                                        ? "border-primary/30 bg-primary/10 text-primary"
+                                        : "bg-background text-muted-foreground hover:border-primary/20 hover:text-foreground"
+                                )}
+                            >
+                                {option.label}
+                            </button>
+                        )
+                    })}
+                </div>
+            </div>
+
             <div className="rounded-xl border bg-muted/40 p-3">
                 <p className="inline-flex items-center gap-1.5 text-xs font-semibold">
                     <ShieldCheck className="size-4 text-primary" aria-hidden />
@@ -235,6 +273,7 @@ export function EquipmentCatalog({
     const [query, setQuery] = React.useState(filters.q)
     const [category, setCategory] = React.useState(filters.category)
     const [rentalType, setRentalType] = React.useState(filters.rentalType)
+    const [availability, setAvailability] = React.useState(filters.availability)
     const [sort, setSort] = React.useState(filters.sort)
     const [filtersOpen, setFiltersOpen] = React.useState(false)
     const { data: session } = authClient.useSession()
@@ -242,6 +281,7 @@ export function EquipmentCatalog({
     const role = (session?.user as { role?: string } | null | undefined)?.role
 
     const canBook = role === "customer"
+    const { isFavorite, pendingId, toggleFavorite } = useFavoriteIds(canBook)
 
     // Guests return to the exact rent page after login. Other roles only
     // see the listing details.
@@ -254,6 +294,15 @@ export function EquipmentCatalog({
         return canBook ? rentPath : detailPath
     }
 
+    // Detail pages are private; guests sign in first and come straight back.
+    function detailHrefFor(item: EquipmentListing) {
+        const detailPath = `/equipment/${encodeURIComponent(item.id)}`
+        if (!session?.user) {
+            return `/login?next=${encodeURIComponent(detailPath)}`
+        }
+        return detailPath
+    }
+
     // URL is the source of truth. Server re-fetches from the API with these params.
     React.useEffect(() => {
         const next = equipmentParamsFromFilters({
@@ -261,6 +310,7 @@ export function EquipmentCatalog({
             category,
             rentalType,
             status: "all",
+            availability,
             sort,
         })
         const current = allowedEquipmentParams(
@@ -276,15 +326,19 @@ export function EquipmentCatalog({
         }, 250)
 
         return () => window.clearTimeout(timer)
-    }, [query, category, rentalType, sort, pathname, router, currentQuery])
+    }, [query, category, rentalType, availability, sort, pathname, router, currentQuery])
 
     const hasFilters =
-        query.trim() !== "" || category !== "all" || rentalType !== "all"
+        query.trim() !== "" ||
+        category !== "all" ||
+        rentalType !== "all" ||
+        availability !== "all"
 
     function clearFilters() {
         setQuery("")
         setCategory("all")
         setRentalType("all")
+        setAvailability("all")
     }
 
     const emptyMessage = error
@@ -305,10 +359,12 @@ export function EquipmentCatalog({
                             query={query}
                             category={category}
                             rentalType={rentalType}
+                            availability={availability}
                             hasFilters={hasFilters}
                             onQueryChange={setQuery}
                             onCategoryChange={setCategory}
                             onRentalTypeChange={setRentalType}
+                            onAvailabilityChange={setAvailability}
                             onClear={clearFilters}
                         />
                     </div>
@@ -378,10 +434,12 @@ export function EquipmentCatalog({
                                             query={query}
                                             category={category}
                                             rentalType={rentalType}
+                                            availability={availability}
                                             hasFilters={hasFilters}
                                             onQueryChange={setQuery}
                                             onCategoryChange={setCategory}
                                             onRentalTypeChange={setRentalType}
+                                            onAvailabilityChange={setAvailability}
                                             onClear={clearFilters}
                                         />
                                     </div>
@@ -450,6 +508,12 @@ export function EquipmentCatalog({
                                     onRemove={() => setRentalType("all")}
                                 />
                             ) : null}
+                            {availability !== "all" ? (
+                                <FilterChip
+                                    label="Available now"
+                                    onRemove={() => setAvailability("all")}
+                                />
+                            ) : null}
                             <Button
                                 variant="link"
                                 size="xs"
@@ -491,6 +555,7 @@ export function EquipmentCatalog({
                             .toUpperCase()
                         const rentalLabel =
                             rentalLabels[item.rentalType] ?? item.rentalType ?? "Daily"
+                        const favorited = isFavorite(item.id)
 
                         return (
                             <article
@@ -509,7 +574,7 @@ export function EquipmentCatalog({
                                     />
                                     <div className="absolute inset-0 bg-linear-to-t from-black/60 via-black/5 to-transparent" />
 
-                                    <div className="absolute inset-x-0 top-0 flex items-start p-3">
+                                    <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
                                         <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-white/20 bg-background/90 px-2.5 py-1 text-[11px] font-medium shadow-sm backdrop-blur-md">
                                             <span
                                                 className="size-1.5 shrink-0 rounded-full bg-primary"
@@ -517,6 +582,37 @@ export function EquipmentCatalog({
                                             />
                                             <span className="truncate">{item.category}</span>
                                         </span>
+                                        {canBook ? (
+                                            <button
+                                                type="button"
+                                                aria-label={
+                                                    favorited
+                                                        ? `Remove ${item.name} from favorites`
+                                                        : `Add ${item.name} to favorites`
+                                                }
+                                                aria-pressed={favorited}
+                                                disabled={pendingId === item.id}
+                                                onClick={() =>
+                                                    void toggleFavorite(item.id)
+                                                }
+                                                className={cn(
+                                                    "grid size-9 shrink-0 place-items-center rounded-full border border-white/30 bg-background/90 shadow-sm backdrop-blur-md transition-colors hover:bg-background disabled:opacity-60",
+                                                    favorited
+                                                        ? "text-rose-500"
+                                                        : "text-muted-foreground hover:text-rose-500"
+                                                )}
+                                            >
+                                                <Heart
+                                                    className={cn(
+                                                        "size-4",
+                                                        favorited && "fill-current",
+                                                        pendingId === item.id &&
+                                                            "animate-pulse"
+                                                    )}
+                                                    aria-hidden
+                                                />
+                                            </button>
+                                        ) : null}
                                     </div>
 
                                     <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
@@ -540,7 +636,7 @@ export function EquipmentCatalog({
                                         <div className="min-w-0 flex-1">
                                             <h3 className="truncate text-base leading-tight font-semibold tracking-tight transition-colors group-hover:text-primary">
                                                 <Link
-                                                    href={`/equipment/${encodeURIComponent(item.id)}`}
+                                                    href={detailHrefFor(item)}
                                                     className="hover:text-primary"
                                                 >
                                                     {item.name}
@@ -600,7 +696,7 @@ export function EquipmentCatalog({
                                         </div>
 
                                         <Link
-                                            href={`/equipment/${encodeURIComponent(item.id)}`}
+                                            href={detailHrefFor(item)}
                                             className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                         >
                                             View details &amp; terms

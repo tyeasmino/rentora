@@ -39,6 +39,7 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
+import { getEquipmentAvailability } from "@/lib/availability-api"
 import { startBookingCheckout } from "@/lib/booking-api"
 import { formatBdt } from "@/lib/format-price"
 import type { EquipmentListing } from "@/lib/types/equipment"
@@ -89,7 +90,13 @@ export function RentPageView({
     actor: { name: string; email: string }
     today: string
 }) {
-    const available = Math.max(0, Number(item.quantity) || 0)
+    const totalUnits = Math.max(0, Number(item.quantity) || 0)
+    const [availability, setAvailability] = React.useState({
+        total: totalUnits,
+        reserved: 0,
+        available: totalUnits,
+    })
+    const available = availability.available
     const maxQuantity = Math.max(1, available)
     const soldOut = available < 1
 
@@ -112,6 +119,21 @@ export function RentPageView({
             : 0
     const startDate = range.from ? format(range.from, "yyyy-MM-dd") : ""
     const endDate = range.to ? format(range.to, "yyyy-MM-dd") : ""
+
+    React.useEffect(() => {
+        let active = true
+        if (!startDate || !endDate) return
+
+        getEquipmentAvailability(item.id, startDate, endDate).then((next) => {
+            if (!active || !next) return
+            setAvailability(next)
+            setQuantity((current) => Math.min(current, Math.max(1, next.available)))
+        })
+
+        return () => {
+            active = false
+        }
+    }, [item.id, startDate, endDate])
 
     const rate = Number(item.price) || 0
     const subtotal = rate * days * quantity
@@ -367,7 +389,7 @@ export function RentPageView({
                         <RentSection
                             index="02"
                             title="Quantity"
-                            hint={`Maximum ${available} unit(s)`}
+                            hint={`${available} free for these dates`}
                         >
                             <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-muted/25 p-4">
                                 <div>
@@ -376,9 +398,15 @@ export function RentPageView({
                                     </p>
                                     <p className="mt-1 text-xs text-muted-foreground">
                                         {soldOut
-                                            ? "Currently out of stock"
-                                            : `${available - quantity} unit(s) left after this booking`}
+                                            ? "No units are free for these dates"
+                                            : `${available - quantity} unit(s) left for these dates after this booking`}
                                     </p>
+                                    {availability.reserved > 0 ? (
+                                        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                                            {availability.reserved} unit(s) already
+                                            reserved for these dates
+                                        </p>
+                                    ) : null}
                                 </div>
                                 <div className="inline-flex items-center gap-1 rounded-xl border bg-background p-1 shadow-xs">
                                     <Button

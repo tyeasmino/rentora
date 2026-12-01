@@ -15,14 +15,10 @@ import {
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
 import { formatBdt } from "@/lib/format-price"
-import type { EquipmentListing } from "@/lib/types/equipment"
+import type { EquipmentListing, SelectOption } from "@/lib/types/equipment"
 
-import { PageHeader, StatusBadge } from "./dashboard-ui"
-
-const fieldClass =
-    "h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+import { EquipmentSelectField, PageHeader, StatusBadge } from "./dashboard-ui"
 
 export function TakeRentView() {
     const router = useRouter()
@@ -59,6 +55,16 @@ export function TakeRentView() {
     const selected = items.find((item) => item.id === equipmentId) ?? items[0]
     const price = Number(selected?.price) || 0
     const serviceFee = Math.round(price * 0.05)
+
+    const equipmentOptions: SelectOption[] = items.map((item) => ({
+        value: item.id,
+        label: `${item.name} · ${formatBdt(item.price)}`,
+    }))
+    const equipmentPlaceholder = loading
+        ? "Loading approved equipment..."
+        : items.length === 0
+          ? "No equipment available"
+          : "Select equipment"
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
@@ -100,32 +106,18 @@ export function TakeRentView() {
                             </div>
                         </CardHeader>
                         <CardContent className="space-y-4 pt-5">
-                            <div className="space-y-2">
-                                <Label htmlFor="equipment">Equipment</Label>
-                                <select
-                                    id="equipment"
-                                    value={equipmentId}
-                                    onChange={(event) => {
-                                        setEquipmentId(event.target.value)
-                                        setError(null)
-                                    }}
-                                    className={fieldClass}
-                                    disabled={loading || items.length === 0}
-                                    required
-                                >
-                                    {loading ? (
-                                        <option>Loading approved equipment...</option>
-                                    ) : items.length === 0 ? (
-                                        <option>No equipment available</option>
-                                    ) : (
-                                        items.map((item) => (
-                                            <option key={item.id} value={item.id}>
-                                                {item.name} · {formatBdt(item.price)}
-                                            </option>
-                                        ))
-                                    )}
-                                </select>
-                            </div>
+                            <EquipmentSelectField
+                                id="equipment"
+                                label="Equipment"
+                                value={equipmentId}
+                                options={equipmentOptions}
+                                placeholder={equipmentPlaceholder}
+                                disabled={loading || items.length === 0}
+                                onChange={(next) => {
+                                    setEquipmentId(next)
+                                    setError(null)
+                                }}
+                            />
 
                             {selected ? (
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-muted/30 p-4 text-sm">

@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button"
 
 export const metadata: Metadata = {
     title: "Checkout cancelled | Rentora",
-    description: "Your RentoraPro checkout was cancelled — nothing was charged.",
+    description: "Your rental checkout was cancelled — nothing was charged.",
 }
 
 export default function CheckoutCancelPage() {
@@ -20,8 +20,9 @@ export default function CheckoutCancelPage() {
                     Checkout cancelled
                 </h1>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    Nothing was charged. You can upgrade to RentoraPro whenever
-                    you are ready from your dashboard.
+                    Nothing was charged. Your rental dates are still waiting —
+                    head back to the equipment you were booking whenever you
+                    are ready, or pay later from My Rentals.
                 </p>
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                     <Link

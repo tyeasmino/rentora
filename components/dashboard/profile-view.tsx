@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import {
+    AlertCircle,
     BadgeCheck,
     CheckCircle2,
     LockKeyhole,
@@ -11,13 +12,16 @@ import {
     ShieldCheck,
     UserRound,
 } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { authClient } from "@/lib/auth-client"
 import { roleLabels, rolePermissions } from "@/lib/dashboard"
 
 import { PageHeader, StatusBadge } from "./dashboard-ui"
@@ -32,18 +36,99 @@ function initialsFor(name: string) {
         .toUpperCase()
 }
 
+function validImageUrl(value: string) {
+    try {
+        const url = new URL(value)
+        return url.protocol === "http:" || url.protocol === "https:"
+    } catch {
+        return false
+    }
+}
+
 export function ProfileView() {
-    const { role, name, email, image } = useDashboard()
+    const { role, name, email, image, phone, address } = useDashboard()
+    const router = useRouter()
+    const { refetch: refetchSession } = authClient.useSession()
+    const photoInputRef = React.useRef<HTMLInputElement>(null)
+
     const [form, setForm] = React.useState({
         name,
-        email,
-        phone: "+1 555 0142",
-        address: "121 Green Avenue, Suite 4B",
+        phone: phone ?? "",
+        address: address ?? "",
         image: image ?? "",
     })
+    const [saving, setSaving] = React.useState(false)
+    const [error, setError] = React.useState<string | null>(null)
 
     function update(field: keyof typeof form, value: string) {
         setForm((current) => ({ ...current, [field]: value }))
+    }
+
+    function focusPhotoInput() {
+        photoInputRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+        })
+        photoInputRef.current?.focus({ preventScroll: true })
+    }
+
+    async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault()
+        setError(null)
+
+        const cleanName = form.name.trim()
+        const cleanImage = form.image.trim()
+        const cleanPhone = form.phone.trim()
+        const cleanAddress = form.address.trim()
+
+        const fail = (message: string) => {
+            setError(message)
+            toast.error(message)
+        }
+
+        if (!cleanName) {
+            fail("Full name is required.")
+            return
+        }
+        if (cleanName.length > 80) {
+            fail("Full name must be 80 characters or fewer.")
+            return
+        }
+        if (cleanImage && !validImageUrl(cleanImage)) {
+            fail("Profile photo URL must be a valid http(s) link.")
+            return
+        }
+        if (cleanPhone.length > 30) {
+            fail("Phone number must be 30 characters or fewer.")
+            return
+        }
+        if (cleanAddress.length > 180) {
+            fail("Address must be 180 characters or fewer.")
+            return
+        }
+
+        setSaving(true)
+        try {
+            const { error: authError } = await authClient.updateUser({
+                name: cleanName,
+                image: cleanImage || null,
+                phone: cleanPhone,
+                address: cleanAddress,
+            })
+
+            if (authError) {
+                fail(authError.message || "Could not update your profile.")
+                return
+            }
+
+            await refetchSession()
+            toast.success("Profile updated.")
+            router.refresh()
+        } catch {
+            fail("Could not update your profile right now. Please try again.")
+        } finally {
+            setSaving(false)
+        }
     }
 
     return (
@@ -74,14 +159,13 @@ export function ProfileView() {
                                     <StatusBadge value={role} />
                                 </div>
                                 <p className="mt-1 truncate text-sm text-muted-foreground">
-                                    {form.email}
+                                    {email}
                                 </p>
                             </div>
                             <Button
+                                type="button"
                                 variant="outline"
-                                onClick={() =>
-                                    toast.info("Photo upload arrives with the API.")
-                                }
+                                onClick={focusPhotoInput}
                             >
                                 Change photo
                             </Button>
@@ -89,84 +173,117 @@ export function ProfileView() {
                     </Card>
 
                     <Card>
-                        <CardHeader className="border-b pb-4">
-                            <div className="flex items-center gap-3">
-                                <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
-                                    <UserRound className="size-4" aria-hidden />
-                                </span>
-                                <div>
-                                    <CardTitle>Personal information</CardTitle>
-                                    <p className="mt-1 text-sm text-muted-foreground">
-                                        These details appear on your bookings.
+                        <form onSubmit={handleSubmit}>
+                            <CardHeader className="border-b pb-4">
+                                <div className="flex items-center gap-3">
+                                    <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
+                                        <UserRound className="size-4" aria-hidden />
+                                    </span>
+                                    <div>
+                                        <CardTitle>Personal information</CardTitle>
+                                        <p className="mt-1 text-sm text-muted-foreground">
+                                            These details appear on your bookings.
+                                        </p>
+                                    </div>
+                                </div>
+                            </CardHeader>
+                            <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
+                                {error ? (
+                                    <Alert
+                                        variant="destructive"
+                                        className="sm:col-span-2"
+                                    >
+                                        <AlertCircle aria-hidden />
+                                        <AlertDescription>{error}</AlertDescription>
+                                    </Alert>
+                                ) : null}
+
+                                <div className="space-y-2">
+                                    <Label htmlFor="profile-name">Full name</Label>
+                                    <Input
+                                        id="profile-name"
+                                        autoComplete="name"
+                                        value={form.name}
+                                        onChange={(event) =>
+                                            update("name", event.target.value)
+                                        }
+                                        maxLength={80}
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="profile-email">Email</Label>
+                                    <Input
+                                        id="profile-email"
+                                        type="email"
+                                        autoComplete="email"
+                                        value={email}
+                                        readOnly
+                                        aria-describedby="profile-email-help"
+                                        className="bg-muted/40"
+                                    />
+                                    <p
+                                        id="profile-email-help"
+                                        className="text-xs text-muted-foreground"
+                                    >
+                                        Email is used to sign in and can&apos;t be
+                                        edited here.
                                     </p>
                                 </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="profile-phone">
+                                        Phone number
+                                    </Label>
+                                    <Input
+                                        id="profile-phone"
+                                        type="tel"
+                                        autoComplete="tel"
+                                        value={form.phone}
+                                        onChange={(event) =>
+                                            update("phone", event.target.value)
+                                        }
+                                        placeholder="+880 1XXX XXXXXX"
+                                        maxLength={30}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="profile-address">Address</Label>
+                                    <Input
+                                        id="profile-address"
+                                        autoComplete="street-address"
+                                        value={form.address}
+                                        onChange={(event) =>
+                                            update("address", event.target.value)
+                                        }
+                                        placeholder="House, street, city"
+                                        maxLength={180}
+                                    />
+                                </div>
+                                <div className="space-y-2 sm:col-span-2">
+                                    <Label htmlFor="profile-image">Photo URL</Label>
+                                    <Input
+                                        id="profile-image"
+                                        ref={photoInputRef}
+                                        type="url"
+                                        inputMode="url"
+                                        autoComplete="url"
+                                        value={form.image}
+                                        onChange={(event) =>
+                                            update("image", event.target.value)
+                                        }
+                                        placeholder="https://... or an imgbb link"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        Leave blank to use the default avatar.
+                                    </p>
+                                </div>
+                            </CardContent>
+                            <div className="flex justify-end border-t bg-muted/40 px-4 py-3">
+                                <Button type="submit" disabled={saving}>
+                                    {saving ? "Saving..." : "Save changes"}
+                                </Button>
                             </div>
-                        </CardHeader>
-                        <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
-                            <div className="space-y-2">
-                                <Label htmlFor="profile-name">Full name</Label>
-                                <Input
-                                    id="profile-name"
-                                    value={form.name}
-                                    onChange={(event) =>
-                                        update("name", event.target.value)
-                                    }
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="profile-email">Email</Label>
-                                <Input
-                                    id="profile-email"
-                                    type="email"
-                                    value={form.email}
-                                    onChange={(event) =>
-                                        update("email", event.target.value)
-                                    }
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="profile-phone">Phone number</Label>
-                                <Input
-                                    id="profile-phone"
-                                    value={form.phone}
-                                    onChange={(event) =>
-                                        update("phone", event.target.value)
-                                    }
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="profile-address">Address</Label>
-                                <Input
-                                    id="profile-address"
-                                    value={form.address}
-                                    onChange={(event) =>
-                                        update("address", event.target.value)
-                                    }
-                                />
-                            </div>
-                            <div className="space-y-2 sm:col-span-2">
-                                <Label htmlFor="profile-image">Photo URL</Label>
-                                <Input
-                                    id="profile-image"
-                                    value={form.image}
-                                    onChange={(event) =>
-                                        update("image", event.target.value)
-                                    }
-                                    placeholder="https://... or an imgbb link"
-                                />
-                            </div>
-                        </CardContent>
-                        <div className="flex justify-end border-t bg-muted/40 px-4 py-3">
-                            <Button
-                                onClick={() =>
-                                    toast.success(
-                                        "Demo profile saved. Database sync comes next."
-                                    )
-                                }
-                            >
-                                Save changes
-                            </Button>
-                        </div>
+                        </form>
                     </Card>
                 </div>
 
@@ -181,16 +298,16 @@ export function ProfileView() {
                                     className="size-4 text-muted-foreground"
                                     aria-hidden
                                 />
-                                <span className="min-w-0 truncate">
-                                    {form.email}
-                                </span>
+                                <span className="min-w-0 truncate">{email}</span>
                             </div>
                             <div className="flex items-center gap-3">
                                 <Phone
                                     className="size-4 text-muted-foreground"
                                     aria-hidden
                                 />
-                                <span>{form.phone}</span>
+                                <span>
+                                    {form.phone || "No phone number added"}
+                                </span>
                             </div>
                             <div className="flex items-center gap-3">
                                 <MapPin
@@ -198,7 +315,7 @@ export function ProfileView() {
                                     aria-hidden
                                 />
                                 <span className="min-w-0 truncate">
-                                    {form.address}
+                                    {form.address || "No address added"}
                                 </span>
                             </div>
                             <div className="flex items-center gap-3">
@@ -246,22 +363,16 @@ export function ProfileView() {
                             <CardTitle>Security</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-3">
-                            <Button
-                                variant="outline"
-                                className="w-full justify-start"
-                                onClick={() =>
-                                    toast.info(
-                                        "Password change arrives with the API."
-                                    )
-                                }
-                            >
-                                <LockKeyhole aria-hidden />
-                                Change password
-                            </Button>
-                            <p className="text-xs leading-relaxed text-muted-foreground">
-                                We never store your password in plain text.
-                                Session security is handled by Better Auth.
-                            </p>
+                            <div className="flex items-start gap-3">
+                                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                                    <LockKeyhole className="size-4" aria-hidden />
+                                </span>
+                                <p className="text-xs leading-relaxed text-muted-foreground">
+                                    Your password is hashed and managed securely
+                                    by Better Auth. Sign out from the dashboard
+                                    sidebar when using a shared device.
+                                </p>
+                            </div>
                         </CardContent>
                     </Card>
                 </div>

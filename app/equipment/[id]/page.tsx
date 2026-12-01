@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { AlertCircle, ArrowLeft } from "lucide-react"
 
 import { EquipmentDetailView } from "@/components/equipment/equipment-detail-view"
@@ -49,6 +49,9 @@ export default async function EquipmentDetailsPage({
     if (!item) notFound()
 
     const actor = await getSessionActor()
+    if (!actor) {
+        redirect(`/login?next=${encodeURIComponent(`/equipment/${item.id}`)}`)
+    }
     if (!canViewEquipment(item, actor)) notFound()
 
     return <EquipmentDetailView item={item} actor={actor} />

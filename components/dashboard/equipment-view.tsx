@@ -19,17 +19,17 @@ import { toast } from "sonner"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 
-import {
-    currency,
-    equipment as seedEquipment,
-    type Equipment,
-} from "@/lib/dashboard-data"
-import { deleteEquipment } from "@/lib/actions/equipments"
+import { currency, type Equipment } from "@/lib/dashboard-data"
+import { deleteEquipment, updateEquipment } from "@/lib/actions/equipments"
 import {
     allowedEquipmentParams,
     equipmentParamsFromFilters,
     type EquipmentFilters,
 } from "@/lib/equipment-query"
+import {
+    getAdminEquipments,
+    notifyEquipmentChanged,
+} from "@/lib/admin-equipments-api"
 import { getMyEquipments } from "@/lib/my-equipments-api"
 
 import { DeleteEquipmentDialog } from "./delete-equipment-dialog"
@@ -63,13 +63,12 @@ export function EquipmentView({
 
     const [tab, setTab] = React.useState(initialFilters?.status ?? urlStatus)
     const [query, setQuery] = React.useState(initialFilters?.q ?? urlQuery)
-    const [items, setItems] = React.useState<Equipment[]>(
-        isAdmin ? seedEquipment : []
-    )
-    const [loading, setLoading] = React.useState(!isAdmin)
+    const [items, setItems] = React.useState<Equipment[]>([])
+    const [loading, setLoading] = React.useState(true)
     const [error, setError] = React.useState<string | null>(null)
     const [reloadKey, setReloadKey] = React.useState(0)
     const [deleting, setDeleting] = React.useState<Equipment | null>(null)
+    const [busyId, setBusyId] = React.useState<string | null>(null)
 
     // URL is the source of truth; it is debounced so typing stays smooth.
     React.useEffect(() => {
@@ -78,6 +77,7 @@ export function EquipmentView({
             category: "all",
             rentalType: "all",
             status: tab,
+            availability: "all",
             sort: "newest",
         })
         const current = allowedEquipmentParams(
@@ -102,18 +102,26 @@ export function EquipmentView({
                 category: "all",
                 rentalType: "all",
                 status: urlStatus,
+                availability: "all",
                 sort: "newest",
             }),
         [urlQuery, urlStatus]
     )
 
     React.useEffect(() => {
-        if (isAdmin) return
-
         const controller = new AbortController()
 
-        getMyEquipments(controller.signal, apiParams)
-            .then((rows) => setItems(rows))
+        // Admin loads the whole collection once; tabs/search filter locally so
+        // the summary cards always describe the full database.
+        const request = isAdmin
+            ? getAdminEquipments(controller.signal)
+            : getMyEquipments(controller.signal, apiParams)
+
+        request
+            .then((rows) => {
+                setItems(rows)
+                setError(null)
+            })
             .catch((caught: Error) => {
                 if (controller.signal.aborted) return
                 setError(caught.message)
@@ -141,6 +149,7 @@ export function EquipmentView({
         setItems((current) =>
             current.filter((item) => item.id !== selected.id)
         )
+        if (isAdmin) notifyEquipmentChanged()
         toast.success(`"${selected.name}" deleted.`)
     }
 
@@ -152,6 +161,16 @@ export function EquipmentView({
         (item) => item.status === "rejected"
     ).length
 
+    const catalogValue = React.useMemo(
+        () =>
+            items.reduce(
+                (sum, item) =>
+                    sum + (Number(item.price) || 0) * (Number(item.quantity) || 0),
+                0
+            ),
+        [items]
+    )
+
     const filtered = React.useMemo(
         () =>
             items.filter((item) => {
@@ -162,15 +181,35 @@ export function EquipmentView({
         [items, query, tab]
     )
 
-    function updateStatus(id: string, status: Equipment["status"]) {
-        setItems((current) =>
-            current.map((item) => (item.id === id ? { ...item, status } : item))
-        )
-        toast.success(
-            status === "approved"
-                ? "Equipment approved"
-                : "Equipment rejected"
-        )
+    async function updateStatus(id: string, status: Equipment["status"]) {
+        if (busyId) return
+        setBusyId(id)
+
+        try {
+            const result = await updateEquipment(id, { status })
+            if (result?.acknowledged === false) {
+                throw new Error("The server did not accept the update.")
+            }
+
+            setItems((current) =>
+                current.map((item) =>
+                    item.id === id ? { ...item, status } : item
+                )
+            )
+            toast.success(
+                status === "approved"
+                    ? "Equipment approved"
+                    : "Equipment rejected"
+            )
+        } catch (caught) {
+            toast.error(
+                caught instanceof Error
+                    ? caught.message
+                    : "Could not update the listing."
+            )
+        } finally {
+            setBusyId(null)
+        }
     }
 
     const ownerColumns: Column<Equipment>[] = [
@@ -352,7 +391,8 @@ export function EquipmentView({
                         variant="ghost"
                         size="icon-sm"
                         aria-label={`Approve ${row.name}`}
-                        onClick={() => updateStatus(row.id, "approved")}
+                        disabled={busyId === row.id}
+                        onClick={() => void updateStatus(row.id, "approved")}
                     >
                         <Check aria-hidden />
                     </Button>
@@ -360,7 +400,8 @@ export function EquipmentView({
                         variant="ghost"
                         size="icon-sm"
                         aria-label={`Reject ${row.name}`}
-                        onClick={() => updateStatus(row.id, "rejected")}
+                        disabled={busyId === row.id}
+                        onClick={() => void updateStatus(row.id, "rejected")}
                     >
                         <X aria-hidden />
                     </Button>
@@ -374,6 +415,24 @@ export function EquipmentView({
                     >
                         <Eye aria-hidden />
                     </Link>
+                    <Link
+                        href={`/dashboard/equipment/${encodeURIComponent(row.id)}/edit`}
+                        aria-label={`Edit ${row.name}`}
+                        className={buttonVariants({
+                            variant: "ghost",
+                            size: "icon-sm",
+                        })}
+                    >
+                        <Pencil aria-hidden />
+                    </Link>
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Delete ${row.name}`}
+                        onClick={() => setDeleting(row)}
+                    >
+                        <Trash2 aria-hidden />
+                    </Button>
                 </div>
             ),
         },
@@ -406,29 +465,24 @@ export function EquipmentView({
                     <>
                         <StatCard
                             label="Total listings"
-                            value="348"
-                            change={15}
-                            hint="platform-wide"
+                            value={String(items.length)}
+                            hint="live from database"
                             icon={Boxes}
                             tone="violet"
-                            spark={[210, 235, 252, 278, 301, 326, 348]}
                         />
                         <StatCard
                             label="Pending review"
                             value={String(pendingCount)}
-                            hint="needs a decision"
+                            hint={`${rejectedCount} rejected`}
                             icon={ClipboardList}
                             tone="amber"
-                            spark={[1, 2, 2, 3, 2, 3, 2]}
                         />
                         <StatCard
                             label="Catalog value"
-                            value={currency(126400)}
-                            change={9}
+                            value={currency(catalogValue)}
                             hint="estimated inventory"
                             icon={Wallet}
                             tone="teal"
-                            spark={[80000, 92000, 99000, 108000, 115000, 121000, 126400]}
                         />
                     </>
                 ) : (
@@ -494,12 +548,14 @@ export function EquipmentView({
                         data={filtered}
                         rowKey={(row) => row.id}
                         emptyLabel={
-                            isAdmin
-                                ? "No equipment matches your filters."
-                                : loading
-                                    ? "Loading your equipment..."
-                                    : error
-                                        ? error
+                            loading
+                                ? isAdmin
+                                    ? "Loading all equipment..."
+                                    : "Loading your equipment..."
+                                : error
+                                    ? error
+                                    : isAdmin
+                                        ? "No equipment matches your filters."
                                         : "No equipment yet. Add your first listing."
                         }
                     />
@@ -507,11 +563,9 @@ export function EquipmentView({
                 <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
                     <span>
                         Showing {filtered.length} of {items.length}{" "}
-                        {isAdmin ? "demo listings" : "your listings"}
+                        {isAdmin ? "listings" : "your listings"}
                     </span>
-                    {isAdmin ? (
-                        <span>Static data · moderation demo</span>
-                    ) : error ? (
+                    {error ? (
                         <Button
                             variant="link"
                             size="xs"
@@ -521,7 +575,7 @@ export function EquipmentView({
                             Retry loading
                         </Button>
                     ) : loading ? (
-                        <span>Loading your listings...</span>
+                        <span>Loading listings...</span>
                     ) : (
                         <span className="truncate">Live data · {email}</span>
                     )}

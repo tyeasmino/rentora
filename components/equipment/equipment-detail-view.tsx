@@ -12,6 +12,7 @@ import {
     CheckCircle2,
     ClipboardCheck,
     Clock3,
+    Heart,
     MapPin,
     Package,
     ShieldCheck,
@@ -22,9 +23,10 @@ import {
 import Link from "next/link"
 
 import { EquipmentDetailImage } from "@/components/equipment/equipment-detail-image"
-import { buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { formatBdt } from "@/lib/format-price"
 import type { EquipmentListing } from "@/lib/types/equipment"
+import { useFavoriteIds } from "@/lib/use-favorites"
 import { cn } from "@/lib/utils"
 
 const rentalLabels: Record<string, string> = {
@@ -94,6 +96,8 @@ export function EquipmentDetailView({
     )
 
     const canBook = actor?.role === "customer"
+    const { isFavorite, pendingId, toggleFavorite } = useFavoriteIds(canBook)
+    const favorited = isFavorite(item.id)
     const detailPath = `/equipment/${item.id}`
     const rentPath = `${detailPath}/rent`
     const loginHref = `/login?next=${encodeURIComponent(rentPath)}`
@@ -407,6 +411,29 @@ export function EquipmentDetailView({
                                             <ArrowUpRight aria-hidden />
                                         </Link>
                                     )}
+                                    {canBook ? (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={pendingId === item.id}
+                                            onClick={() =>
+                                                void toggleFavorite(item.id)
+                                            }
+                                            className="mt-3 h-10 w-full justify-center"
+                                        >
+                                            <Heart
+                                                className={cn(
+                                                    "size-4",
+                                                    favorited &&
+                                                        "fill-current text-rose-500"
+                                                )}
+                                                aria-hidden
+                                            />
+                                            {favorited
+                                                ? "Saved to favorites"
+                                                : "Save to favorites"}
+                                        </Button>
+                                    ) : null}
                                     <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
                                         <ShieldCheck className="size-3.5" aria-hidden />
                                         {canBook || !actor

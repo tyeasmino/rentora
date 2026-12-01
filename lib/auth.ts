@@ -29,6 +29,16 @@ export const auth = betterAuth({
         defaultValue: "customer",
         input: true,
       },
+      phone: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      address: {
+        type: "string",
+        required: false,
+        input: true,
+      },
     },
   },
 })

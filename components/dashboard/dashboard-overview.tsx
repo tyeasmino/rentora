@@ -21,6 +21,7 @@ import {
     type LucideIcon,
 } from "lucide-react"
 import Link from "next/link"
+import * as React from "react"
 
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -29,6 +30,9 @@ import {
     monthlyActivity,
     recentActivity,
 } from "@/lib/dashboard-data"
+import { getBookings } from "@/lib/booking-api"
+import { getFavoriteIds } from "@/lib/favorites-api"
+import type { Booking } from "@/lib/types/booking"
 
 import { AreaChart, BarChart, DonutChart } from "./charts"
 import { useDashboard } from "./dashboard-context"
@@ -47,7 +51,7 @@ type Stat = {
     hint?: string
     icon: LucideIcon
     tone: "violet" | "sky" | "teal" | "amber" | "rose" | "lime"
-    spark: number[]
+    spark?: number[]
 }
 
 type Action = {
@@ -308,10 +312,260 @@ const activityIcons: Record<string, LucideIcon> = {
     user: UserPlus,
 }
 
+function bookingDate(booking: Booking) {
+    const raw = booking.createdAt || booking.startDate
+    const date = new Date(raw)
+    return Number.isNaN(date.getTime()) ? null : date
+}
+
+function timeAgo(value?: string) {
+    if (!value) return "Recently"
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return "Recently"
+
+    const diff = Math.max(0, Date.now() - date.getTime())
+    const minutes = Math.floor(diff / 60_000)
+    if (minutes < 1) return "Just now"
+    if (minutes < 60) return `${minutes} min ago`
+
+    const hours = Math.floor(minutes / 60)
+    if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`
+
+    const days = Math.floor(hours / 24)
+    if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`
+
+    return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
+}
+
+function monthlyFromBookings(bookings: Booking[], months = 6) {
+    const now = new Date()
+
+    return Array.from({ length: months }, (_, index) => {
+        const month = new Date(
+            now.getFullYear(),
+            now.getMonth() - (months - 1 - index),
+            1
+        )
+        const inMonth = bookings.filter((booking) => {
+            const date = bookingDate(booking)
+            return (
+                date !== null &&
+                date.getFullYear() === month.getFullYear() &&
+                date.getMonth() === month.getMonth()
+            )
+        })
+
+        return {
+            month: month.toLocaleDateString("en-US", { month: "short" }),
+            bookings: inMonth.length,
+            revenue: inMonth
+                .filter((booking) => booking.paymentStatus === "paid")
+                .reduce(
+                    (total, booking) =>
+                        total + (Number(booking.totalAmount) || 0),
+                    0
+                ),
+        }
+    })
+}
+
 export function DashboardOverview() {
     const { role, name } = useDashboard()
     const view = content[role]
+    const isCustomer = role === "customer"
     const firstName = name.split(" ")[0]
+    const [favoriteCount, setFavoriteCount] = React.useState<number | null>(null)
+    const [bookings, setBookings] = React.useState<Booking[]>([])
+    const [bookingsLoading, setBookingsLoading] = React.useState(isCustomer)
+    const [bookingsError, setBookingsError] = React.useState<string | null>(null)
+
+    React.useEffect(() => {
+        if (role !== "customer") return
+
+        let active = true
+        const controller = new AbortController()
+
+        getBookings("mine")
+            .then((result) => {
+                if (!active) return
+                setBookings(result.items)
+                setBookingsError(result.error)
+            })
+            .finally(() => {
+                if (active) setBookingsLoading(false)
+            })
+
+        getFavoriteIds(controller.signal)
+            .then((ids) => {
+                if (active) setFavoriteCount(ids.length)
+            })
+            .catch(() => {
+                if (active) setFavoriteCount(null)
+            })
+
+        return () => {
+            active = false
+            controller.abort()
+        }
+    }, [role])
+
+    const summary = React.useMemo(() => {
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+
+        const completed = bookings.filter(
+            (booking) => booking.bookingStatus === "completed"
+        ).length
+        const confirmed = bookings.filter(
+            (booking) => booking.bookingStatus === "confirmed"
+        ).length
+        const pending = bookings.filter(
+            (booking) => booking.bookingStatus === "pending"
+        ).length
+        const cancelled = bookings.filter(
+            (booking) => booking.bookingStatus === "cancelled"
+        ).length
+
+        const active = bookings.filter((booking) => {
+            if (booking.bookingStatus !== "confirmed") return false
+            const end = new Date(booking.endDate)
+            return !Number.isNaN(end.getTime()) && end >= today
+        }).length
+
+        const paid = bookings.filter(
+            (booking) => booking.paymentStatus === "paid"
+        )
+
+        const activity = [...bookings]
+            .sort(
+                (a, b) =>
+                    (bookingDate(b)?.getTime() ?? 0) -
+                    (bookingDate(a)?.getTime() ?? 0)
+            )
+            .slice(0, 4)
+            .map((booking) => {
+                const paidNow = booking.paymentStatus === "paid"
+                const cancelledNow = booking.bookingStatus === "cancelled"
+                const days = booking.days || 1
+
+                return {
+                    id: booking.id,
+                    kind: paidNow ? ("payment" as const) : ("booking" as const),
+                    title: cancelledNow
+                        ? "Rental cancelled"
+                        : paidNow
+                          ? "Payment received"
+                          : "Booking placed",
+                    detail: `${booking.equipmentName} · ${days} day${
+                        days === 1 ? "" : "s"
+                    }`,
+                    time: timeAgo(booking.createdAt || booking.startDate),
+                }
+            })
+
+        return {
+            total: bookings.length,
+            completed,
+            confirmed,
+            pending,
+            cancelled,
+            active,
+            paidCount: paid.length,
+            totalSpent: paid.reduce(
+                (total, booking) =>
+                    total + (Number(booking.totalAmount) || 0),
+                0
+            ),
+            monthly: monthlyFromBookings(bookings),
+            activity,
+        }
+    }, [bookings])
+
+    const customerStats: Stat[] = [
+        {
+            label: "Total rentals",
+            value: bookingsLoading ? "—" : String(summary.total),
+            hint: bookingsLoading
+                ? "loading rentals"
+                : `${summary.completed} completed`,
+            icon: ClipboardList,
+            tone: "violet",
+            spark: bookingsLoading
+                ? undefined
+                : summary.monthly.map((item) => item.bookings),
+        },
+        {
+            label: "Active now",
+            value: bookingsLoading ? "—" : String(summary.active),
+            hint: bookingsLoading
+                ? "loading rentals"
+                : `${summary.pending} pending request${
+                      summary.pending === 1 ? "" : "s"
+                  }`,
+            icon: CalendarCheck,
+            tone: "sky",
+        },
+        {
+            label: "Saved favorites",
+            value: favoriteCount === null ? "—" : String(favoriteCount),
+            hint:
+                favoriteCount === null
+                    ? "loading favorites"
+                    : favoriteCount === 1
+                      ? "item shortlisted"
+                      : "items shortlisted",
+            icon: Heart,
+            tone: "rose",
+        },
+        {
+            label: "Total spent",
+            value: bookingsLoading ? "—" : currency(summary.totalSpent),
+            hint: bookingsLoading
+                ? "loading payments"
+                : `${summary.paidCount} paid rental${
+                      summary.paidCount === 1 ? "" : "s"
+                  }`,
+            icon: Wallet,
+            tone: "teal",
+            spark: bookingsLoading
+                ? undefined
+                : summary.monthly.map((item) => item.revenue),
+        },
+    ]
+
+    const stats = isCustomer ? customerStats : view.stats
+
+    const donut = isCustomer
+        ? {
+              label: "Rentals",
+              value: bookingsLoading ? "—" : String(summary.total),
+              segments: [
+                  {
+                      label: "Completed",
+                      value: summary.completed,
+                      color: "var(--chart-3)",
+                  },
+                  {
+                      label: "Confirmed",
+                      value: summary.confirmed,
+                      color: "var(--chart-1)",
+                  },
+                  {
+                      label: "Pending",
+                      value: summary.pending,
+                      color: "var(--chart-4)",
+                  },
+                  {
+                      label: "Cancelled",
+                      value: summary.cancelled,
+                      color: "var(--chart-5)",
+                  },
+              ],
+          }
+        : view.donut
+
+    const chartData = isCustomer ? summary.monthly : monthlyActivity
+    const activity = isCustomer ? summary.activity : recentActivity
 
     return (
         <div className="space-y-6">
@@ -356,7 +610,7 @@ export function DashboardOverview() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {view.stats.map((stat) => (
+                {stats.map((stat) => (
                     <StatCard key={stat.label} {...stat} />
                 ))}
             </div>
@@ -366,25 +620,31 @@ export function DashboardOverview() {
                     <CardHeader className="pb-2">
                         <div className="flex items-start justify-between gap-4">
                             <div>
-                                <CardTitle>Revenue overview</CardTitle>
+                                <CardTitle>
+                                    {isCustomer
+                                        ? "Spending overview"
+                                        : "Revenue overview"}
+                                </CardTitle>
                                 <p className="mt-1 text-sm text-muted-foreground">
-                                    Monthly performance across the platform
+                                    {isCustomer
+                                        ? "Your rental spend, month by month"
+                                        : "Monthly performance across the platform"}
                                 </p>
                             </div>
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                                 <TrendingUp className="size-3" aria-hidden />
-                                +24.8%
+                                {isCustomer ? "Live" : "+24.8%"}
                             </span>
                         </div>
                     </CardHeader>
                     <CardContent className="pt-2">
                         <AreaChart
-                            data={monthlyActivity}
+                            data={chartData}
                             xKey="month"
                             series={[
                                 {
                                     key: "revenue",
-                                    label: "Revenue",
+                                    label: isCustomer ? "Spend" : "Revenue",
                                     color: "var(--chart-1)",
                                 },
                             ]}
@@ -396,14 +656,16 @@ export function DashboardOverview() {
                     <CardHeader className="pb-4">
                         <CardTitle>Status breakdown</CardTitle>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            A quick look at what needs your attention
+                            {isCustomer
+                                ? "Your bookings by status"
+                                : "A quick look at what needs your attention"}
                         </p>
                     </CardHeader>
                     <CardContent>
                         <DonutChart
-                            segments={view.donut.segments}
-                            centerLabel={view.donut.label}
-                            centerValue={view.donut.value}
+                            segments={donut.segments}
+                            centerLabel={donut.label}
+                            centerValue={donut.value}
                         />
                     </CardContent>
                 </Card>
@@ -412,14 +674,18 @@ export function DashboardOverview() {
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
                 <Card>
                     <CardHeader className="pb-4">
-                        <CardTitle>Bookings this year</CardTitle>
+                        <CardTitle>
+                            {isCustomer ? "Rentals this year" : "Bookings this year"}
+                        </CardTitle>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Confirmed rentals month by month
+                            {isCustomer
+                                ? "Your bookings month by month"
+                                : "Confirmed rentals month by month"}
                         </p>
                     </CardHeader>
                     <CardContent>
                         <BarChart
-                            data={monthlyActivity}
+                            data={chartData}
                             xKey="month"
                             valueKey="bookings"
                             color="var(--chart-2)"
@@ -431,34 +697,57 @@ export function DashboardOverview() {
                     <CardHeader className="pb-3">
                         <CardTitle>Recent activity</CardTitle>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Latest updates across your workspace
+                            {isCustomer
+                                ? "Your latest rental updates"
+                                : "Latest updates across your workspace"}
                         </p>
                     </CardHeader>
                     <CardContent className="space-y-1">
-                        {recentActivity.map((item) => {
-                            const Icon = activityIcons[item.kind]
-                            return (
-                                <div
-                                    key={item.id}
-                                    className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted/50"
+                        {isCustomer &&
+                        !bookingsLoading &&
+                        activity.length === 0 ? (
+                            <div className="rounded-lg border border-dashed bg-muted/20 px-4 py-8 text-center">
+                                <p className="text-sm text-muted-foreground">
+                                    {bookingsError ??
+                                        "No rentals yet. Browse equipment to make your first booking."}
+                                </p>
+                                <Link
+                                    href="/equipment"
+                                    className={buttonVariants({
+                                        variant: "outline",
+                                        size: "sm",
+                                        className: "mt-3",
+                                    })}
                                 >
-                                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                                        <Icon className="size-4" aria-hidden />
-                                    </span>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-medium">
-                                            {item.title}
-                                        </p>
-                                        <p className="truncate text-xs text-muted-foreground">
-                                            {item.detail}
-                                        </p>
+                                    Browse equipment
+                                </Link>
+                            </div>
+                        ) : (
+                            activity.map((item) => {
+                                const Icon = activityIcons[item.kind]
+                                return (
+                                    <div
+                                        key={item.id}
+                                        className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted/50"
+                                    >
+                                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                                            <Icon className="size-4" aria-hidden />
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-sm font-medium">
+                                                {item.title}
+                                            </p>
+                                            <p className="truncate text-xs text-muted-foreground">
+                                                {item.detail}
+                                            </p>
+                                        </div>
+                                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                                            {item.time}
+                                        </span>
                                     </div>
-                                    <span className="shrink-0 text-[11px] text-muted-foreground">
-                                        {item.time}
-                                    </span>
-                                </div>
-                            )
-                        })}
+                                )
+                            })
+                        )}
                     </CardContent>
                 </Card>
             </div>

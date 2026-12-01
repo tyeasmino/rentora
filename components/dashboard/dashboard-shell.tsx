@@ -23,6 +23,10 @@ import {
     SidebarTrigger,
     useSidebar,
 } from "@/components/ui/sidebar"
+import {
+    EQUIPMENT_CHANGED_EVENT,
+    getAdminEquipmentCount,
+} from "@/lib/admin-equipments-api"
 import { authClient } from "@/lib/auth-client"
 import {
     getDashboardNav,
@@ -81,9 +85,11 @@ function SignInPrompt({ pathname }: { pathname: string }) {
 function SidebarNav({
     role,
     pathname,
+    equipmentCount,
 }: {
     role: DashboardRole
     pathname: string
+    equipmentCount: number | null
 }) {
     const nav = getDashboardNav(role)
     const { setOpenMobile } = useSidebar()
@@ -101,6 +107,12 @@ function SidebarNav({
                             (item.href !== "/dashboard" &&
                                 pathname.startsWith(`${item.href}/`))
                         const Icon = item.icon
+                        const badge =
+                            item.badge ??
+                            (item.href === "/dashboard/equipment" &&
+                            role === "admin"
+                                ? equipmentCount
+                                : undefined)
 
                         return (
                             <SidebarMenuItem key={item.href}>
@@ -119,10 +131,8 @@ function SidebarNav({
                                         {item.label}
                                     </span>
                                 </SidebarMenuButton>
-                                {item.badge && (
-                                    <SidebarMenuBadge>
-                                        {item.badge}
-                                    </SidebarMenuBadge>
+                                {badge !== undefined && badge !== null && (
+                                    <SidebarMenuBadge>{badge}</SidebarMenuBadge>
                                 )}
                             </SidebarMenuItem>
                         )
@@ -142,6 +152,31 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     const role = normalizeRole((user as { role?: string } | null)?.role)
     const nav = getDashboardNav(role)
     const current = nav.find((item) => item.href === pathname) ?? nav[0]
+    const [equipmentCount, setEquipmentCount] = React.useState<number | null>(
+        null
+    )
+
+    React.useEffect(() => {
+        if (role !== "admin") return
+
+        const controller = new AbortController()
+
+        const load = () => {
+            getAdminEquipmentCount(controller.signal)
+                .then((count) => setEquipmentCount(count))
+                .catch(() => {
+                    if (!controller.signal.aborted) setEquipmentCount(null)
+                })
+        }
+
+        load()
+        window.addEventListener(EQUIPMENT_CHANGED_EVENT, load)
+
+        return () => {
+            controller.abort()
+            window.removeEventListener(EQUIPMENT_CHANGED_EVENT, load)
+        }
+    }, [role, pathname])
 
     async function handleSignOut() {
         await authClient.signOut()
@@ -159,6 +194,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 name: user.name ?? user.email ?? "Rentora user",
                 email: user.email ?? "",
                 image: user.image,
+                phone: user.phone,
+                address: user.address,
             }}
         >
             <SidebarProvider
@@ -183,7 +220,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     </SidebarHeader>
 
                     <SidebarContent className="py-2">
-                        <SidebarNav role={role} pathname={pathname} />
+                        <SidebarNav
+                            role={role}
+                            pathname={pathname}
+                            equipmentCount={equipmentCount}
+                        />
                     </SidebarContent>
 
                     <SidebarFooter className="gap-3 p-3">

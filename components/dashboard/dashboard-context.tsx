@@ -13,6 +13,8 @@ type DashboardContextValue = {
     name: string
     email: string
     image?: string | null
+    phone?: string | null
+    address?: string | null
 }
 
 const DashboardContext = React.createContext<DashboardContextValue | null>(null)

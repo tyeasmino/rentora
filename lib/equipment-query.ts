@@ -11,6 +11,8 @@ export const EQUIPMENT_FILTER_KEYS = [
     "location",
     "minPrice",
     "maxPrice",
+    "availability",
+    "limit",
     "sort",
 ] as const
 
@@ -19,6 +21,7 @@ export type EquipmentFilters = {
     category: string
     rentalType: string
     status: string
+    availability: string
     sort: string
 }
 
@@ -27,6 +30,7 @@ export const defaultEquipmentFilters: EquipmentFilters = {
     category: "all",
     rentalType: "all",
     status: "all",
+    availability: "all",
     sort: "newest",
 }
 
@@ -60,6 +64,7 @@ export function equipmentFiltersFrom(
         category: params.get("category") ?? "all",
         rentalType: params.get("rentalType") ?? "all",
         status: params.get("status") ?? "all",
+        availability: params.get("availability") ?? "all",
         sort: params.get("sort") ?? "newest",
     }
 }
@@ -76,6 +81,9 @@ export function equipmentParamsFromFilters(
         params.set("rentalType", filters.rentalType)
     }
     if (filters.status !== "all") params.set("status", filters.status)
+    if (filters.availability !== "all") {
+        params.set("availability", filters.availability)
+    }
     if (filters.sort !== "newest") params.set("sort", filters.sort)
 
     return params

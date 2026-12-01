@@ -278,12 +278,16 @@ export function EquipmentSelectField({
     value,
     options,
     onChange,
+    placeholder,
+    disabled,
 }: {
     id: string
     label: string
     value: string
     options: SelectOption[]
     onChange: (value: string) => void
+    placeholder?: string
+    disabled?: boolean
 }) {
     return (
         <div className="space-y-2">
@@ -293,9 +297,10 @@ export function EquipmentSelectField({
                 items={options}
                 value={value}
                 onValueChange={(next) => onChange(next ?? "")}
+                disabled={disabled}
             >
                 <SelectTrigger id={id} className={equipmentSelectClass}>
-                    <SelectValue />
+                    <SelectValue placeholder={placeholder} />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
                     <SelectGroup>

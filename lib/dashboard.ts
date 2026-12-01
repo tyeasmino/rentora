@@ -76,7 +76,6 @@ export function getDashboardNav(role: DashboardRole): DashboardNavItem[] {
                 label: "Rental Requests",
                 href: "/dashboard/equipment-rentals",
                 icon: CalendarCheck,
-                badge: "3",
             },
             profile,
         ]
@@ -89,7 +88,6 @@ export function getDashboardNav(role: DashboardRole): DashboardNavItem[] {
             label: "All Equipment",
             href: "/dashboard/equipment",
             icon: Boxes,
-            badge: "4",
         },
         { label: "All Rentals", href: "/dashboard/rentals", icon: ClipboardList },
         profile,
