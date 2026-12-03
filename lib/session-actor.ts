@@ -1,6 +1,7 @@
 import { headers } from "next/headers"
 
 import { auth } from "@/lib/auth"
+import { authFetch } from "@/lib/core/server"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
@@ -14,6 +15,7 @@ export async function getSessionActor() {
         email: user.email,
         name: user.name ?? user.email,
         role: String((user as { role?: string }).role ?? "customer"),
+        token: session.session?.token ?? "",
     }
 }
 
@@ -31,14 +33,8 @@ export function actorHeaders(actor: {
 }
 
 export async function forwardToApi(path: string, init: RequestInit) {
-    const response = await fetch(`${API_URL}${path}`, {
-        ...init,
-        headers: {
-            "content-type": "application/json",
-            ...init.headers,
-        },
-        cache: "no-store",
-    })
+    const api = `${API_URL}${path}`
+    const response = await authFetch(api, init)
 
     return new Response(await response.text(), {
         status: response.status,

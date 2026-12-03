@@ -1,5 +1,6 @@
 import { allowedEquipmentParams } from "@/lib/equipment-query"
 import type { EquipmentListing } from "@/lib/types/equipment"
+import { authFetch } from "@/lib/core/server"
 
 // Re-exported so existing imports from this module keep working.
 export type { EquipmentListing }
@@ -18,9 +19,8 @@ export async function getEquipmentListings(
     const suffix = query.toString() ? `?${query}` : ""
 
     try {
-        const response = await fetch(`${apiUrl}/equipments${suffix}`, {
-            cache: "no-store",
-        })
+        const api = `${apiUrl}/equipments${suffix}`
+        const response = await authFetch(api, { cache: "no-store" })
         if (!response.ok) {
             return {
                 items: [],
@@ -57,10 +57,8 @@ export async function getEquipmentListing(id: string): Promise<{
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
     try {
-        const response = await fetch(
-            `${apiUrl}/equipments/${encodeURIComponent(id)}`,
-            { cache: "no-store" }
-        )
+        const api = `${apiUrl}/equipments/${encodeURIComponent(id)}`
+        const response = await authFetch(api, { cache: "no-store" })
 
         if (response.status === 404) return { item: null, error: null }
         if (!response.ok) {

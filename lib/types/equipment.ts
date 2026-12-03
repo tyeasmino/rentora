@@ -57,6 +57,8 @@ export type EquipmentListing = {
     price: number | string
     rentalType: string
     quantity: number | string
+    availableQuantity?: number | string
+    reservedQuantity?: number | string
     condition: string
     brand: string
     model: string

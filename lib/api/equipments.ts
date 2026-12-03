@@ -1,4 +1,5 @@
 import { allowedEquipmentParams } from "@/lib/equipment-query"
+import { authFetch } from "@/lib/core/server"
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
@@ -6,6 +7,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 export const getEquipments = async (params?: URLSearchParams) => {
     const query = allowedEquipmentParams(params ?? new URLSearchParams())
     const suffix = query.toString() ? `?${query}` : ""
-    const res = await fetch(`${BASE_URL}/equipments${suffix}`)
+    const api = `${BASE_URL}/equipments${suffix}`
+    const res = await authFetch(api)
     return res.json()
 }

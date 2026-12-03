@@ -654,16 +654,45 @@ export function EquipmentCatalog({
                                     </p>
 
                                     <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+                                        {(() => {
+                                            const total = Number(item.quantity) || 0
+                                            const available =
+                                                item.availableQuantity === undefined
+                                                    ? total
+                                                    : Number(item.availableQuantity) || 0
+                                            return (
+                                                <>
+                                                    <span
+                                                        className={cn(
+                                                            "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium",
+                                                            available > 0
+                                                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                                                : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                                                        )}
+                                                    >
+                                                        <CheckCircle2
+                                                            className="size-3"
+                                                            aria-hidden
+                                                        />
+                                                        {available > 0
+                                                            ? "Available"
+                                                            : "Unavailable"}
+                                                    </span>
+                                                    <span className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-[11px] text-muted-foreground tabular-nums">
+                                                        <Package
+                                                            className="size-3"
+                                                            aria-hidden
+                                                        />
+                                                        {available}/{total} units
+                                                    </span>
+                                                </>
+                                            )
+                                        })()}
                                         {condition ? (
-                                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 text-[11px] font-medium capitalize text-emerald-700 dark:text-emerald-300">
-                                                <CheckCircle2 className="size-3" aria-hidden />
+                                            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-medium capitalize text-primary">
                                                 {condition}
                                             </span>
                                         ) : null}
-                                        <span className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-[11px] text-muted-foreground tabular-nums">
-                                            <Package className="size-3" aria-hidden />
-                                            {Number(item.quantity) || 0} units available
-                                        </span>
                                     </div>
 
                                     <div className="mt-auto pt-4">

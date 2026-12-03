@@ -5,8 +5,13 @@ import {
     AlertCircle,
     CalendarCheck,
     Check,
+    CheckCircle2,
     ClipboardList,
     Eye,
+    Mail,
+    MapPin,
+    NotebookPen,
+    Phone,
     UserRound,
     Wallet,
     X,
@@ -15,6 +20,13 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from "@/components/ui/sheet"
 
 import {
     AvatarChip,
@@ -39,12 +51,52 @@ function shortDate(value?: string) {
         : date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
 }
 
+function longDate(value?: string) {
+    if (!value) return "—"
+    const date = new Date(value)
+    return Number.isNaN(date.getTime())
+        ? "—"
+        : date.toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+          })
+}
+
+function DetailRow({
+    icon: Icon,
+    label,
+    value,
+}: {
+    icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>
+    label: string
+    value: React.ReactNode
+}) {
+    return (
+        <div className="flex items-start gap-3 rounded-xl border bg-muted/20 p-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <Icon className="size-4" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                    {label}
+                </p>
+                <div className="mt-0.5 text-sm font-medium wrap-break-word">
+                    {value || "—"}
+                </div>
+            </div>
+        </div>
+    )
+}
+
 export function OwnerRentalsView() {
     const [tab, setTab] = React.useState("all")
     const [query, setQuery] = React.useState("")
     const [rows, setRows] = React.useState<Booking[]>([])
     const [loading, setLoading] = React.useState(true)
     const [error, setError] = React.useState<string | null>(null)
+    const [selected, setSelected] = React.useState<Booking | null>(null)
+    const [busyId, setBusyId] = React.useState<string | null>(null)
 
     React.useEffect(() => {
         let active = true
@@ -72,20 +124,30 @@ export function OwnerRentalsView() {
     }, [query, rows, tab])
 
     async function setBookingStatus(id: string, status: BookingStatus) {
+        setBusyId(id)
         const result = await updateBookingStatus(id, status)
+        setBusyId(null)
+
         if ("error" in result) {
             toast.error(result.error)
             return
         }
+
         setRows((current) =>
             current.map((row) =>
                 row.id === id ? { ...row, bookingStatus: status } : row
             )
         )
+        setSelected((current) =>
+            current?.id === id ? { ...current, bookingStatus: status } : current
+        )
+
         toast.success(
             status === "confirmed"
                 ? "Rental request confirmed"
-                : "Rental request cancelled"
+                : status === "completed"
+                  ? "Rental marked as completed"
+                  : "Rental request cancelled"
         )
     }
 
@@ -159,46 +221,64 @@ export function OwnerRentalsView() {
         {
             key: "actions",
             header: "Actions",
-            render: (row) => (
-                <div className="flex items-center gap-1">
-                    {row.bookingStatus === "pending" ? (
-                        <>
+            render: (row) => {
+                const busy = busyId === row.id
+                const canComplete =
+                    row.bookingStatus === "confirmed" &&
+                    row.paymentStatus === "paid"
+
+                return (
+                    <div className="flex items-center gap-1">
+                        {row.bookingStatus === "pending" ? (
+                            <>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={busy}
+                                    aria-label={`Confirm ${row.id}`}
+                                    onClick={() =>
+                                        void setBookingStatus(row.id, "confirmed")
+                                    }
+                                >
+                                    <Check aria-hidden />
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={busy}
+                                    aria-label={`Cancel ${row.id}`}
+                                    onClick={() =>
+                                        void setBookingStatus(row.id, "cancelled")
+                                    }
+                                >
+                                    <X aria-hidden />
+                                </Button>
+                            </>
+                        ) : null}
+                        {canComplete ? (
                             <Button
                                 variant="ghost"
                                 size="icon-sm"
-                                aria-label={`Confirm ${row.id}`}
+                                disabled={busy}
+                                aria-label={`Mark ${row.id} completed`}
                                 onClick={() =>
-                                    setBookingStatus(row.id, "confirmed")
+                                    void setBookingStatus(row.id, "completed")
                                 }
                             >
-                                <Check aria-hidden />
+                                <CheckCircle2 aria-hidden />
                             </Button>
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Cancel ${row.id}`}
-                                onClick={() =>
-                                    setBookingStatus(row.id, "cancelled")
-                                }
-                            >
-                                <X aria-hidden />
-                            </Button>
-                        </>
-                    ) : null}
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`View ${row.id}`}
-                        onClick={() =>
-                            toast.info(
-                                `${row.customerName || row.customerEmail} · ${row.customerEmail || "No email"}`
-                            )
-                        }
-                    >
-                        <Eye aria-hidden />
-                    </Button>
-                </div>
-            ),
+                        ) : null}
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`View ${row.id}`}
+                            onClick={() => setSelected(row)}
+                        >
+                            <Eye aria-hidden />
+                        </Button>
+                    </div>
+                )
+            },
         },
     ]
 
@@ -305,6 +385,156 @@ export function OwnerRentalsView() {
                     </span>
                 </div>
             </Card>
+
+            <Sheet
+                open={Boolean(selected)}
+                onOpenChange={(open) => {
+                    if (!open) setSelected(null)
+                }}
+            >
+                <SheetContent side="right" className="w-full sm:max-w-lg">
+                    {selected ? (
+                        <>
+                            <SheetHeader className="border-b pr-12">
+                                <SheetTitle>Rental request</SheetTitle>
+                                <SheetDescription>
+                                    {selected.equipmentName} ·{" "}
+                                    {selected.id.slice(0, 8)}
+                                </SheetDescription>
+                            </SheetHeader>
+
+                            <div className="flex-1 space-y-4 overflow-y-auto p-4">
+                                <div className="flex flex-wrap gap-2">
+                                    <StatusBadge value={selected.bookingStatus} />
+                                    <StatusBadge value={selected.paymentStatus} />
+                                </div>
+
+                                <div className="rounded-2xl border bg-card p-4">
+                                    <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                                        Booking summary
+                                    </p>
+                                    <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                                        <div>
+                                            <p className="text-muted-foreground">
+                                                Rental period
+                                            </p>
+                                            <p className="font-medium">
+                                                {longDate(selected.startDate)} –{" "}
+                                                {longDate(selected.endDate)}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-muted-foreground">
+                                                Quantity / days
+                                            </p>
+                                            <p className="font-medium tabular-nums">
+                                                {selected.quantity ?? 1} unit(s) ·{" "}
+                                                {selected.days ?? 1} day(s)
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-muted-foreground">
+                                                Amount
+                                            </p>
+                                            <p className="font-medium tabular-nums">
+                                                {formatBdt(selected.totalAmount)}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-muted-foreground">
+                                                Category
+                                            </p>
+                                            <p className="font-medium">
+                                                {selected.category || "Equipment"}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                    <p className="text-sm font-semibold">
+                                        Customer information
+                                    </p>
+                                    <DetailRow
+                                        icon={UserRound}
+                                        label="Name"
+                                        value={
+                                            selected.customerName || "Customer"
+                                        }
+                                    />
+                                    <DetailRow
+                                        icon={Mail}
+                                        label="Email"
+                                        value={selected.customerEmail || "—"}
+                                    />
+                                    <DetailRow
+                                        icon={Phone}
+                                        label="Contact number"
+                                        value={selected.contactNumber || "—"}
+                                    />
+                                    <DetailRow
+                                        icon={MapPin}
+                                        label="Delivery address"
+                                        value={selected.deliveryAddress || "—"}
+                                    />
+                                    <DetailRow
+                                        icon={NotebookPen}
+                                        label="Additional notes"
+                                        value={selected.notes || "No notes provided."}
+                                    />
+                                </div>
+
+                                <div className="flex flex-wrap gap-2 border-t pt-4">
+                                    {selected.bookingStatus === "pending" ? (
+                                        <>
+                                            <Button
+                                                disabled={busyId === selected.id}
+                                                onClick={() =>
+                                                    void setBookingStatus(
+                                                        selected.id,
+                                                        "confirmed"
+                                                    )
+                                                }
+                                            >
+                                                <Check aria-hidden />
+                                                Confirm
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                disabled={busyId === selected.id}
+                                                onClick={() =>
+                                                    void setBookingStatus(
+                                                        selected.id,
+                                                        "cancelled"
+                                                    )
+                                                }
+                                            >
+                                                <X aria-hidden />
+                                                Cancel
+                                            </Button>
+                                        </>
+                                    ) : null}
+                                    {selected.bookingStatus === "confirmed" &&
+                                    selected.paymentStatus === "paid" ? (
+                                        <Button
+                                            disabled={busyId === selected.id}
+                                            onClick={() =>
+                                                void setBookingStatus(
+                                                    selected.id,
+                                                    "completed"
+                                                )
+                                            }
+                                        >
+                                            <CheckCircle2 aria-hidden />
+                                            Mark completed
+                                        </Button>
+                                    ) : null}
+                                </div>
+                            </div>
+                        </>
+                    ) : null}
+                </SheetContent>
+            </Sheet>
         </div>
     )
 }

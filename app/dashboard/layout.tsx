@@ -1,9 +1,11 @@
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { requireAuth } from "@/lib/core/server"
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
     children,
 }: {
     children: React.ReactNode
 }) {
+    await requireAuth()
     return <DashboardShell>{children}</DashboardShell>
 }
