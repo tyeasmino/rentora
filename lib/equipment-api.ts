@@ -36,7 +36,7 @@ export async function getEquipmentListings(
         return {
             items: (data as RawEquipment[]).map((item) => ({
                 ...item,
-                id: String(item._id ?? ""),
+                id: String(item._id ?? (item as { id?: unknown }).id ?? ""),
             })),
             error: null,
         }
@@ -52,7 +52,9 @@ export async function getEquipmentListing(id: string): Promise<{
     item: EquipmentListing | null
     error: string | null
 }> {
-    if (!/^[a-fA-F0-9]{24}$/.test(id)) return { item: null, error: null }
+    if (!/^[a-fA-F0-9]{24}$/.test(String(id).trim())) {
+        return { item: null, error: "Invalid equipment id." }
+    }
 
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 

@@ -52,7 +52,7 @@ export async function POST(request: Request) {
 
     return forwardToApi("/favorites", {
         method: "POST",
-        headers: actorHeaders(actor),
+        headers: { ...actorHeaders(actor), "content-type": "application/json" },
         body: JSON.stringify({ equipmentId }),
     })
 }

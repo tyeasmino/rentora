@@ -34,7 +34,12 @@ export function actorHeaders(actor: {
 
 export async function forwardToApi(path: string, init: RequestInit) {
     const api = `${API_URL}${path}`
-    const response = await authFetch(api, init)
+    const headers = new Headers(init.headers)
+    if (init.body && !headers.has("content-type")) {
+        // Express JSON parser expects this; without it req.body is empty.
+        headers.set("content-type", "application/json")
+    }
+    const response = await authFetch(api, { ...init, headers })
 
     return new Response(await response.text(), {
         status: response.status,

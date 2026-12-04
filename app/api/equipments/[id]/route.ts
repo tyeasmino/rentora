@@ -9,7 +9,8 @@ export async function GET(
     const { item, error } = await getEquipmentListing(id)
 
     if (error) {
-        return Response.json({ error }, { status: 502 })
+        const status = error === "Invalid equipment id." ? 400 : 502
+        return Response.json({ error }, { status })
     }
     if (!item || !canViewEquipment(item, await getSessionActor())) {
         return Response.json({ error: "Equipment not found." }, { status: 404 })
@@ -25,6 +26,9 @@ export async function PUT(
     const actor = await getSessionActor()
     if (!actor) {
         return Response.json({ error: "Sign in to edit equipment." }, { status: 401 })
+    }
+    if (actor.role !== "owner" && actor.role !== "admin") {
+        return Response.json({ error: "Owner or admin access required." }, { status: 403 })
     }
 
     const { id } = await params
@@ -53,6 +57,9 @@ export async function DELETE(
             { error: "Sign in to delete equipment." },
             { status: 401 }
         )
+    }
+    if (actor.role !== "owner" && actor.role !== "admin") {
+        return Response.json({ error: "Owner or admin access required." }, { status: 403 })
     }
 
     const { id } = await params
