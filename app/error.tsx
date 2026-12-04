@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect } from "react"
+import { AlertTriangle, ArrowLeft, Home, RotateCcw } from "lucide-react"
 import Link from "next/link"
-import { AlertTriangle, Home, RotateCcw } from "lucide-react"
+import { useEffect } from "react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 
@@ -46,7 +46,7 @@ export default function ErrorPage({
                         })}
                     >
                         <Home aria-hidden />
-                        Go home
+                        <ArrowLeft /> Go home
                     </Link>
                 </div>
             </div>
