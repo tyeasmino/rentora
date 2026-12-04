@@ -35,14 +35,23 @@ import {
     type DemoRole,
 } from "@/lib/demo-accounts"
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, oauthError }: { next?: string; oauthError?: string | null }) {
     const router = useRouter()
     const destination = safeNextPath(next)
     const [email, setEmail] = React.useState("")
     const [password, setPassword] = React.useState("")
     const [showPassword, setShowPassword] = React.useState(false)
     const [pending, setPending] = React.useState(false)
-    const [error, setError] = React.useState<string | null>(null)
+    const initialError = oauthError === "unable_to_link_account"
+        ? "This email is already registered with a password. Please log in with your email and password instead, or use a different Google account."
+        : oauthError ?? null
+    const [error, setError] = React.useState<string | null>(initialError)
+
+    React.useEffect(() => {
+        if (initialError) {
+            toast.error(initialError)
+        }
+    }, [initialError])
 
     async function signInAndRedirect(
         email: string,

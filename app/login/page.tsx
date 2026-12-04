@@ -19,17 +19,19 @@ export default async function LoginPage({
         next?: string | string[]
         redirectTo?: string | string[]
         redirect_to?: string | string[]
+        error?: string | string[]
     }>
 }) {
     const params = await searchParams
     const next = safeNextPath(
         params.next ?? params.redirectTo ?? params.redirect_to
     )
+    const error = typeof params.error === "string" ? params.error : null
     if (await getSessionActor()) redirect(next)
 
     return (
         <AuthShell mode="login">
-            <LoginForm next={next} />
+            <LoginForm next={next} oauthError={error} />
         </AuthShell>
     )
 }
