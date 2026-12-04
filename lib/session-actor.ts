@@ -15,7 +15,7 @@ export async function getSessionActor() {
         email: user.email,
         name: user.name ?? user.email,
         role: String((user as { role?: string }).role ?? "customer"),
-        token: session.session?.token ?? "",
+        token: session?.session?.token ?? "",
     }
 }
 

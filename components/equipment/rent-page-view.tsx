@@ -39,8 +39,8 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
+import { createRentApplication } from "@/lib/actions/bookings"
 import { getEquipmentAvailability } from "@/lib/availability-api"
-import { startBookingCheckout } from "@/lib/booking-api"
 import { formatBdt } from "@/lib/format-price"
 import type { EquipmentListing } from "@/lib/types/equipment"
 import { cn } from "@/lib/utils"
@@ -168,7 +168,7 @@ export function RentPageView({
         }
 
         setPending(true)
-        const result = await startBookingCheckout({
+        const result = await createRentApplication({
             equipmentId: item.id,
             startDate,
             endDate,

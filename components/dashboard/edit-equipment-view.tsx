@@ -18,8 +18,6 @@ import { toast } from "sonner"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 
 import { updateEquipment } from "@/lib/actions/equipments"
 import type { EquipmentListing } from "@/lib/equipment-api"
@@ -43,6 +41,7 @@ import {
     StatusBadge,
     ToneTile,
 } from "./dashboard-ui"
+import { EquipmentImageUpload } from "./equipment-image-upload"
 
 type EditEquipmentViewProps = {
     equipment: EquipmentListing
@@ -55,6 +54,7 @@ export function EditEquipmentView({ equipment }: EditEquipmentViewProps) {
         toEquipmentForm(equipment)
     )
     const [saving, setSaving] = React.useState(false)
+    const [uploadingImage, setUploadingImage] = React.useState(false)
 
     const categoryItems = React.useMemo(
         () => optionsWithCurrent(categoryOptions, form.category),
@@ -71,8 +71,16 @@ export function EditEquipmentView({ equipment }: EditEquipmentViewProps) {
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
+        if (uploadingImage) {
+            toast.error("Please wait for the photo upload to finish.")
+            return
+        }
         if (!form.name.trim() || !form.location.trim() || !form.price) {
             toast.error("Add a name, location and rental price first.")
+            return
+        }
+        if (!form.image.trim()) {
+            toast.error("Upload an equipment photo before saving.")
             return
         }
 
@@ -148,44 +156,15 @@ export function EditEquipmentView({ equipment }: EditEquipmentViewProps) {
                                 placeholder="e.g. Excavator XL 220"
                                 wide
                             />
-                            <div className="space-y-2 sm:col-span-2">
-                                <Label htmlFor="edit-image">
-                                    Equipment photo URL
-                                </Label>
-                                <div className="flex items-start gap-3">
-                                    <Input
-                                        id="edit-image"
-                                        value={form.image}
-                                        onChange={(event) =>
-                                            update("image", event.target.value)
-                                        }
-                                        placeholder="Paste an imgbb or direct image link"
-                                        className="flex-1"
-                                    />
-                                    {form.image ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={form.image}
-                                            alt="Selected equipment"
-                                            className="size-9 shrink-0 rounded-lg border object-cover"
-                                            onError={(event) => {
-                                                event.currentTarget.src =
-                                                    "/images/hero-equipment.jpg"
-                                            }}
-                                        />
-                                    ) : (
-                                        <ToneTile
-                                            tone="amber"
-                                            icon={Boxes}
-                                            className="size-9 shrink-0 rounded-lg"
-                                        />
-                                    )}
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    The preview beside this form updates as you
-                                    type.
-                                </p>
-                            </div>
+                            <EquipmentImageUpload
+                                id="edit-image"
+                                label="Equipment photo"
+                                value={form.image}
+                                onChange={(url) => update("image", url)}
+                                onUploadingChange={setUploadingImage}
+                                disabled={saving}
+                                required
+                            />
                             <EquipmentTextareaField
                                 id="edit-description"
                                 label="Description"
@@ -302,9 +281,16 @@ export function EditEquipmentView({ equipment }: EditEquipmentViewProps) {
                             >
                                 Cancel
                             </Link>
-                            <Button type="submit" disabled={saving}>
+                            <Button
+                                type="submit"
+                                disabled={saving || uploadingImage}
+                            >
                                 <Save aria-hidden />
-                                {saving ? "Saving..." : "Save changes"}
+                                {uploadingImage
+                                    ? "Uploading photo..."
+                                    : saving
+                                      ? "Saving..."
+                                      : "Save changes"}
                             </Button>
                         </div>
                     </div>

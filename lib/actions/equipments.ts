@@ -1,41 +1,39 @@
+"use server"
+
+import { protectedMutation } from "@/lib/core/server"
 import type {
-  EquipmentFormData,
-  EquipmentUpdate,
+    EquipmentFormData,
+    EquipmentUpdate,
 } from "@/lib/types/equipment"
 
 // Re-exported so `@/lib/actions/equipments` consumers keep working.
 export type { EquipmentFormData, EquipmentUpdate }
 
-async function request(url: string, init: RequestInit) {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      "content-type": "application/json",
-      ...init.headers,
-    },
-  })
-  // DELETE may answer with an empty body (204).
-  const result = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    throw new Error(result?.error ?? "Request failed")
-  }
-  return result
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+
+async function request(path: string, method: string, data?: unknown) {
+    // protectedMutation adds `Authorization: Bearer <session token>`.
+    // The Express API's verifyToken + verifyOwner middleware then checks the
+    // real role and ignores any owner identity sent by the browser.
+    const response = await protectedMutation(`${API_URL}${path}`, method, data)
+    const result = await response.json().catch(() => ({}))
+    if (!response.ok) {
+        throw new Error(result?.error ?? "Request failed")
+    }
+    return result
 }
 
-// Owner name/email are resolved from the logged-in session on the server.
-export const createEquipment = async (data: EquipmentFormData) =>
-  request("/api/equipments", {
-    method: "POST",
-    body: JSON.stringify(data),
-  })
+// Owner-only: the API takes ownerName/ownerEmail from the verified token.
+export async function createEquipment(data: EquipmentFormData) {
+    return request("/equipments", "POST", data)
+}
 
-export const updateEquipment = async (id: string, data: EquipmentUpdate) =>
-  request(`/api/equipments/${encodeURIComponent(id)}`, {
-    method: "PUT",
-    body: JSON.stringify(data),
-  })
+// Owner (own listing) or admin (moderation).
+export async function updateEquipment(id: string, data: EquipmentUpdate) {
+    return request(`/equipments/${encodeURIComponent(id)}`, "PUT", data)
+}
 
-export const deleteEquipment = async (equipmentId: string) =>
-  request(`/api/equipments/${equipmentId}`, {
-    method: "DELETE",
-  })
+// Owner (own listing) or admin.
+export async function deleteEquipment(equipmentId: string) {
+    return request(`/equipments/${encodeURIComponent(equipmentId)}`, "DELETE")
+}

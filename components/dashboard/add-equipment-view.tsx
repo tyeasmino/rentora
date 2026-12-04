@@ -15,8 +15,6 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 
 import {
     createEquipment,
@@ -39,12 +37,15 @@ import {
     StatusBadge,
     ToneTile,
 } from "./dashboard-ui"
+import { EquipmentImageUpload } from "./equipment-image-upload"
 
 const initialForm = initialEquipmentForm
 
 export function AddEquipmentView() {
     const { name, email } = useDashboard()
     const [form, setForm] = React.useState(initialForm)
+    const [saving, setSaving] = React.useState(false)
+    const [uploadingImage, setUploadingImage] = React.useState(false)
 
     function update(field: keyof typeof form, value: string) {
         setForm((current) => ({ ...current, [field]: value }))
@@ -52,26 +53,56 @@ export function AddEquipmentView() {
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
+
+        if (uploadingImage) {
+            toast.error("Please wait for the photo upload to finish.")
+            return
+        }
         if (!form.name.trim() || !form.location.trim() || !form.price) {
             toast.error("Add a name, location and rental price first.")
             return
         }
+        if (!form.image.trim()) {
+            toast.error("Upload an equipment photo before submitting.")
+            return
+        }
 
-        const equipmentData: EquipmentFormData = { ...form }
-
+        setSaving(true)
         try {
+            const equipmentData: EquipmentFormData = {
+                ...form,
+                name: form.name.trim(),
+                location: form.location.trim(),
+                image: form.image.trim(),
+            }
+
             const result = await createEquipment(equipmentData)
             if (!result?.insertedId) {
                 toast.error("Could not save the listing. Please try again.")
                 return
             }
+
             setForm(initialForm)
             toast.success("Listing saved with Pending status.")
         } catch (caught) {
-            toastActionError(
-                caught,
-                "Could not save the listing. Please try again."
-            )
+            const message = caught instanceof Error ? caught.message : ""
+
+            // A dropped response can happen after the API already saved the
+            // row (server restart, dev recompile or a slow first request).
+            // Warn instead of inviting a duplicate submission.
+            if (/fetch failed|failed to fetch|network|econn/i.test(message)) {
+                toast.error(
+                    "The save response was interrupted. Check My Equipment before submitting again — the listing may already be saved.",
+                    { duration: 8000 }
+                )
+            } else {
+                toastActionError(
+                    caught,
+                    "Could not save the listing. Please try again."
+                )
+            }
+        } finally {
+            setSaving(false)
         }
     }
 
@@ -105,36 +136,17 @@ export function AddEquipmentView() {
                                 placeholder="e.g. Excavator XL 220"
                                 wide
                             />
-                            <div className="space-y-2 sm:col-span-2">
-                                <Label htmlFor="image">Equipment photo URL</Label>
-                                <div className="flex items-start gap-3">
-                                    <Input
-                                        id="image"
-                                        value={form.image}
-                                        onChange={(event) =>
-                                            update("image", event.target.value)
-                                        }
-                                        placeholder="Paste an imgbb or direct image link"
-                                        className="flex-1"
-                                    />
-                                    {form.image && (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={form.image}
-                                            alt="Selected equipment"
-                                            className="size-9 shrink-0 rounded-lg border object-cover"
-                                            onError={(event) => {
-                                                event.currentTarget.src =
-                                                    "/images/hero-equipment.jpg"
-                                            }}
-                                        />
-                                    )}
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    The preview beside this form updates as you
-                                    type.
-                                </p>
-                            </div>
+
+                            <EquipmentImageUpload
+                                id="image"
+                                label="Equipment photo"
+                                value={form.image}
+                                onChange={(url) => update("image", url)}
+                                onUploadingChange={setUploadingImage}
+                                disabled={saving}
+                                required
+                            />
+
                             <EquipmentTextareaField
                                 id="description"
                                 label="Description"
@@ -192,7 +204,9 @@ export function AddEquipmentView() {
                                 label="Rental type"
                                 value={form.rentalType}
                                 options={rentalTypeOptions}
-                                onChange={(value) => update("rentalType", value)}
+                                onChange={(value) =>
+                                    update("rentalType", value)
+                                }
                             />
                             <EquipmentTextField
                                 id="quantity"
@@ -240,12 +254,20 @@ export function AddEquipmentView() {
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
                         <p className="flex items-center gap-2 text-sm text-muted-foreground">
                             <Info className="size-4" aria-hidden />
-                            New listings stay pending until an admin approves them.
+                            New listings stay pending until an admin approves
+                            them.
                         </p>
                         <div className="flex gap-2">
-                            <Button type="submit">
+                            <Button
+                                type="submit"
+                                disabled={saving || uploadingImage}
+                            >
                                 <PlusCircle aria-hidden />
-                                Submit for approval
+                                {uploadingImage
+                                    ? "Uploading photo..."
+                                    : saving
+                                      ? "Saving..."
+                                      : "Submit for approval"}
                             </Button>
                         </div>
                     </div>
