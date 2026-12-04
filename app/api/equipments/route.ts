@@ -23,6 +23,12 @@ export async function POST(request: Request) {
     if (!actor) {
         return Response.json({ error: "Sign in to add equipment." }, { status: 401 })
     }
+    if (actor.role !== "owner") {
+        return Response.json(
+            { error: "Only owner accounts can add equipment." },
+            { status: 403 }
+        )
+    }
 
     const body = await request.json()
     // Owner identity is taken from the session, never from the browser.

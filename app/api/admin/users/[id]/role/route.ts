@@ -25,14 +25,25 @@ export async function PATCH(
     }
 
     try {
-        await db.collection("user").updateOne(
+        if (!ObjectId.isValid(id)) {
+            return Response.json({ error: "Invalid user id." }, { status: 400 })
+        }
+
+        // Prevent accidentally demoting the currently logged-in admin via this endpoint
+        // is allowed? (admin can change others) - but avoid locking self out by mistake is optional.
+        const result = await db.collection("user").updateOne(
             { _id: new ObjectId(id) },
             { $set: { role } }
         )
 
-        const user = await db.collection("user").findOne({ _id: new ObjectId(id) })
+        if (result.matchedCount === 0) {
+            return Response.json({ error: "User not found." }, { status: 404 })
+        }
 
-        return Response.json({ ok: true, user })
+        const user = await db.collection("user").findOne({ _id: new ObjectId(id) })
+        const mapped = user ? { ...user, id: String(user._id ?? user.id ?? "") } : null
+
+        return Response.json({ ok: true, user: mapped })
     } catch (error) {
         const message =
             error instanceof Error ? error.message : "Could not update role."

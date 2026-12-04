@@ -17,14 +17,30 @@ export async function GET(request: Request) {
     const offset = Number(url.searchParams.get("offset") ?? 0)
 
     try {
-        const users = await db.collection("user")
-            .find({}, { projection: { password: 0 } })
-            .sort({ createdAt: -1 })
-            .skip(Number.isFinite(offset) ? offset : 0)
-            .limit(Number.isFinite(limit) ? limit : 100)
-            .toArray()
+        const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 200) : 100
+        const safeOffset = Number.isFinite(offset) && offset >= 0 ? offset : 0
 
-        return Response.json(users)
+        const [users, total] = await Promise.all([
+            db.collection("user")
+                .find({}, { projection: { password: 0 } })
+                .sort({ createdAt: -1 })
+                .skip(safeOffset)
+                .limit(safeLimit)
+                .toArray(),
+            db.collection("user").countDocuments({}),
+        ])
+
+        const mapped = users.map((u) => ({
+            ...u,
+            id: String(u._id ?? u.id ?? ""),
+        }))
+
+        return Response.json({
+            users: mapped,
+            total,
+            limit: safeLimit,
+            offset: safeOffset,
+        })
     } catch (error) {
         const message =
             error instanceof Error ? error.message : "Could not load users."
