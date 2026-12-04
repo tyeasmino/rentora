@@ -1,7 +1,5 @@
-import { headers } from "next/headers"
-
-import { auth } from "@/lib/auth"
 import { getSessionActor } from "@/lib/session-actor"
+import { db } from "@/lib/auth"
 
 export const dynamic = "force-dynamic"
 
@@ -19,17 +17,14 @@ export async function GET(request: Request) {
     const offset = Number(url.searchParams.get("offset") ?? 0)
 
     try {
-        const result = await auth.api.listUsers({
-            headers: await headers(),
-            query: {
-                limit: Number.isFinite(limit) ? limit : 100,
-                offset: Number.isFinite(offset) ? offset : 0,
-                sortBy: "createdAt",
-                sortDirection: "desc",
-            },
-        })
+        const users = await db.collection("user")
+            .find({}, { projection: { password: 0 } })
+            .sort({ createdAt: -1 })
+            .skip(Number.isFinite(offset) ? offset : 0)
+            .limit(Number.isFinite(limit) ? limit : 100)
+            .toArray()
 
-        return Response.json(result)
+        return Response.json(users)
     } catch (error) {
         const message =
             error instanceof Error ? error.message : "Could not load users."

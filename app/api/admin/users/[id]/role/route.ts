@@ -1,7 +1,6 @@
-import { headers } from "next/headers"
-
-import { auth } from "@/lib/auth"
 import { getSessionActor } from "@/lib/session-actor"
+import { db } from "@/lib/auth"
+import { ObjectId } from "mongodb"
 
 export const dynamic = "force-dynamic"
 
@@ -26,15 +25,14 @@ export async function PATCH(
     }
 
     try {
-        const result = await auth.api.adminUpdateUser({
-            headers: await headers(),
-            body: {
-                userId: id,
-                data: { role },
-            },
-        })
+        await db.collection("user").updateOne(
+            { _id: new ObjectId(id) },
+            { $set: { role } }
+        )
 
-        return Response.json({ ok: true, user: result })
+        const user = await db.collection("user").findOne({ _id: new ObjectId(id) })
+
+        return Response.json({ ok: true, user })
     } catch (error) {
         const message =
             error instanceof Error ? error.message : "Could not update role."
